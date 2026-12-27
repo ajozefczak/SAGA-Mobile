@@ -11,7 +11,7 @@ let auth={server:location.origin,user:'local',name:'Yggdrasil',token:'offline'};
 let songs=[],albums=[],playlists=[],view='home',currentList=[],queue=[],index=-1,current=null,shuffle=false,repeat=false,activePlaylist=null,playSession='',lastProgress=0;
 const device=localStorage.getItem('saga-device')||crypto.randomUUID();localStorage.setItem('saga-device',device);
 function toast(s){$('#toast').textContent=s;$('#toast').style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').style.display='none',4200)}
-function endpoint(path,query={}){return auth.server+path+(Object.keys(query).length?'?'+new URLSearchParams(query):'')}
+function endpoint(path,query={}){return auth.server+Ygg.artwork(path)+(Object.keys(query).length?'?'+new URLSearchParams(query):'')}
 async function api(path,opts){return Ygg.api(path,opts)}
 // Fetches every page of a Yggdrasil listing. After the first page the rest are requested a few at a
 // time in parallel (large libraries used to load one page after another) and kept in server order.
