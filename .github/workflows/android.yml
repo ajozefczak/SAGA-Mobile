@@ -1,0 +1,33 @@
+name: SAGA Mobile APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message != 'Initialize Android build configuration'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Assemble and test
+        run: gradle --no-daemon assembleDebug testDebugUnitTest
+      - name: Verify APK
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk SAGA-Mobile.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify SAGA-Mobile.apk
+          sha256sum SAGA-Mobile.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SAGA-Mobile
+          path: SAGA-Mobile.apk
+          if-no-files-found: error
