@@ -65,6 +65,35 @@ const path=require('path'),fs=require('fs'),assert=require('node:assert/strict')
  assert.ok(await page.isVisible('#nowPlayingPanel'));
  await page.tap('#nowPanelClose');
  assert.ok(await page.isVisible('#tabs'));
+ // Desktop remote against a fake receiver that speaks the saga-player protocol.
+ await page.evaluate(()=>{
+   window.sent=[];window.desk={mode:'music',title:'Desktop song',artist:'Artist',progress:20,volume:50,playing:true};
+   Vault.send=(address,code,cmd,n)=>{sent.push(cmd);setTimeout(()=>{
+     if(code!=='12345678')return pairResult(n,null);
+     if(cmd==='status')return pairResult(n,JSON.stringify(desk));
+     if(cmd==='pause')desk.playing=!desk.playing;
+     if(cmd.startsWith('volume:'))desk.volume=+cmd.slice(7);
+     pairResult(n,'');
+   },20)};
+ });
+ await page.tap('#mobileRemote');
+ await page.fill('#desktopRemote [name=address]','http://192.168.1.20:51234');
+ await page.fill('#desktopRemote [name=code]','00000000');
+ await page.tap('#desktopRemote .primary');
+ await page.waitForFunction(()=>document.querySelector('.dr-status')?.textContent.startsWith('Could not connect'));
+ assert.equal(await page.evaluate(()=>sent.length),1,'a wrong code must not be retried');
+ await page.fill('#desktopRemote [name=code]','12345678');
+ await page.tap('#desktopRemote .primary');
+ await page.waitForSelector('.dr-play');
+ assert.equal(await page.innerText('.dr-track h1'),'Desktop song');
+ await page.tap('.dr-play');
+ await page.waitForFunction(()=>desk.playing===false);
+ await page.tap('#desktopRemote [data-step="5"]');
+ await page.waitForFunction(()=>desk.volume===55);
+ await page.evaluate(()=>{desk={mode:'tv'}});
+ await page.waitForSelector('#desktopRemote [data-cmd="retro"]');
+ await page.evaluate(()=>Ygg.back());
+ assert.equal(await page.isVisible('#desktopRemote'),false);
  assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
