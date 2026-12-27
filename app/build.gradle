@@ -31,7 +31,20 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+// Robolectric would download this Android image during the test, where one failed request fails the build.
+// Gradle retries and caches it like every other dependency. It must match sdk=34 in YggdrasilTest.
+configurations { androidImage }
+def androidImages = tasks.register('androidImages', Copy) {
+    from configurations.androidImage
+    into layout.buildDirectory.dir('android-images')
+}
+tasks.withType(Test).configureEach {
+    dependsOn androidImages
+    systemProperty 'robolectric.offline', 'true'
+    systemProperty 'robolectric.dependency.dir', layout.buildDirectory.dir('android-images').get().asFile.path
+}
 dependencies {
+    androidImage 'org.robolectric:android-all-instrumented:14-robolectric-10818077-i7'
     implementation 'io.github.junkfood02.youtubedl-android:library:0.18.1'
     implementation 'io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1'
     implementation 'androidx.media3:media3-exoplayer:1.6.1'
