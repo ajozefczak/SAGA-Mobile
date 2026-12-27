@@ -24,7 +24,7 @@ public final class LibraryActivity extends Activity {
     WebView web;
     FrameLayout frame;
     Yggdrasil db;
-    private final Runnable librarySynced=()->js("window.Ygg?.synced()");
+    private final Runnable librarySynced=()->js("Ygg.synced()");
     ValueCallback<Uri[]> picks;
     String kind;
     MediaController controller;

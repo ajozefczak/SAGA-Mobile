@@ -128,6 +128,8 @@ const Ygg=(()=>{
     }
     return {Lyrics:lines};
  }
+ // Albums, artists and playlists have no picture files of their own; they show the cover of one of their songs.
+ const artwork=path=>path.replace(/^\/Items\/([^/]+)\/Images\/Primary$/,(whole,id)=>artMap.has(decodeURIComponent(id))?'/Items/'+artMap.get(decodeURIComponent(id))+'/Images/Primary':whole);
  window.fetch=async(url,options={})=>{
    const u=new URL(url,location.href),[,type,id,sub]=u.pathname.split('/');
    if(options.method==='POST'&&sub==='Lyrics'){
@@ -137,7 +139,7 @@ const Ygg=(()=>{
       if(!Vault.cover(id,options.body))throw Error('Cover not saved');
       covers[id]=Date.now()+'';write('covers',covers);put(items.get(id),id);return new Response(null,{status:204});
    }
-   if(type==='Items'&&sub==='Images'&&artMap.has(id))u.pathname='/Items/'+artMap.get(id)+'/Images/Primary';
+   if(type==='Items'&&sub==='Images')u.pathname=artwork('/Items/'+id+'/Images/Primary');
    return rawFetch(u,options);
  };
  function open(){view='import';$('#search').value='';render();}
@@ -188,6 +190,6 @@ const Ygg=(()=>{
    $('#mobileRemote').onclick=()=>DesktopRemote.open();
    $('#now').addEventListener('click',()=>{if(current&&!player.classList.contains('expanded'))setPlayerExpanded(true)});
  });
- return {api,render:renderVault,open,back,sleep,wake,reload,synced,progress};
+ return {api,render:renderVault,open,back,sleep,wake,reload,synced,progress,artwork};
 })();
 

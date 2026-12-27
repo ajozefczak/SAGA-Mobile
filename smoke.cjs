@@ -8,9 +8,10 @@ const path=require('path'),fs=require('fs'),assert=require('node:assert/strict')
  const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
  try{
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
- const errors=[];
+ const errors=[],missing=[];
  page.on('pageerror',e=>{errors.push(e.message);console.log('UI error',e.stack)});
- const tracks=['Audio','MusicVideo','Video'].map((Type,i)=>({Type,Id:String(i+1).repeat(64),Artist:'Artist',Name:'Title '+i,Album:'Album',RunTimeTicks:2100000000,Genre:'Rock',Mime:'audio/mpeg'}));
+ const tracks=['Audio','MusicVideo','Video'].map((Type,i)=>({Type,Id:String(i+1).repeat(64),Artist:'Artist',Name:'Title '+i,Album:'Album',RunTimeTicks:2100000000,Genre:'Rock',Mime:'audio/mpeg',Cover:true}));
+ const cover=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64');
  // Half a minute of silence, so playback starts instead of showing the error dialog.
  const wav=Buffer.alloc(44+8000*30,128);
  wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);
@@ -20,6 +21,12 @@ const path=require('path'),fs=require('fs'),assert=require('node:assert/strict')
    const name=new URL(route.request().url()).pathname.slice(1);
    if(name==='catalog')return route.fulfill({json:tracks});
    if(name.startsWith('Audio/'))return route.fulfill({contentType:'audio/wav',body:wav});
+   // Like LibraryActivity: only tracks have cover files, never albums, artists or playlists.
+   const image=/^Items\/([^/]+)\/Images\//.exec(name);
+   if(image){
+     if(tracks.some(t=>t.Id===image[1]&&t.Cover))return route.fulfill({contentType:'image/png',body:cover});
+     missing.push(name);return route.fulfill({status:404,body:''});
+   }
    if(!/^[a-zA-Z0-9._-]+$/.test(name))return route.abort();
    return route.fulfill({path:path.resolve('app/src/main/assets',name)});
  });
@@ -142,17 +149,30 @@ const path=require('path'),fs=require('fs'),assert=require('node:assert/strict')
  await page.waitForFunction(()=>/12 songs added/.test(document.querySelector('#desktopRemote').innerText));
  await page.tap('#desktopRemote [data-sync="back"]');
  await page.waitForSelector('.dr-play');
+ // The page must refresh through the exact script the app runs when a sync ends.
+ const synced=/librarySynced=\(\)->js\("(.*?)"\);/.exec(fs.readFileSync('app/src/main/java/pl/saga/mobile/LibraryActivity.java','utf8'))[1];
  // A synced library: album artist groups the album, each artist gets a page, playlists follow the desktop.
- tracks.push({Type:'Audio',Id:'9'.repeat(64),Artist:'One, Two',Artists:['One','Two'],AlbumArtist:'One',Name:'Duet',Album:'Pair',Disc:2,RunTimeTicks:2100000000,Mime:'audio/flac'});
+ tracks.push({Type:'Audio',Id:'9'.repeat(64),Artist:'One, Two',Artists:['One','Two'],AlbumArtist:'One',Name:'Duet',Album:'Pair',Disc:2,Cover:true,RunTimeTicks:2100000000,Mime:'audio/flac'});
  for(const ids of [['9'.repeat(64),'1'.repeat(64)],['9'.repeat(64)]]){
-   await page.evaluate(ids=>{Vault.syncedPlaylists=()=>JSON.stringify({stamp:ids.length,items:[{id:'jf-x',name:'From desktop',ids}]});return Ygg.synced()},ids);
+   await page.evaluate(ids=>{Vault.syncedPlaylists=()=>JSON.stringify({stamp:ids.length,items:[{id:'jf-x',name:'From desktop',ids}]})},ids);
+   await page.evaluate(synced);
+   await page.waitForFunction(n=>playlists.find(p=>p.Id==='jf-x')?.ChildCount===n&&albums.some(a=>a.Name==='Pair'),ids.length);
    assert.equal(await page.evaluate(async()=>(await api('/Playlists/jf-x/Items')).Items.length),ids.length);
  }
  assert.deepEqual(await page.evaluate(()=>{const s=songs.find(s=>s.Name==='Duet');return [s.Artists,s.AlbumArtist,s.ParentIndexNumber]}),[['One','Two'],'One',2]);
+ await page.evaluate(()=>DesktopRemote.close());
+ for(const name of ['home','albums','artists']){
+   await page.evaluate(n=>document.querySelector('nav [data-view="'+n+'"]').click(),name);
+   await page.waitForFunction(()=>[...document.querySelectorAll('#main .art img')].some(i=>i.naturalWidth));
+ }
+ await page.evaluate(()=>DesktopRemote.open());
+ await page.waitForSelector('.dr-play');
  await page.evaluate(()=>{desk={mode:'tv'}});
  await page.waitForSelector('#desktopRemote [data-cmd="retro"]');
  await page.evaluate(()=>Ygg.back());
  assert.equal(await page.isVisible('#desktopRemote'),false);
+ // The interface removes broken pictures, so look at the requests instead.
+ assert.deepEqual(missing,[],'covers without a file');
  assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
