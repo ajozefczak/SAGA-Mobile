@@ -1,45 +1,67 @@
-# SAGA Mobile · Yggdrasil
+<div align="center">
 
-Mobilna wersja Sagi oparta na widokach [saga-player](https://github.com/ajozefczak/saga-player/tree/f407b0dddfb16d3ae4bae99570e8da907a0a2ddf). Android 8+ z aktualnym Android System WebView. Do korzystania z lokalnej kolekcji nie jest potrzebny Jellyfin ani konto.
+# SAGA Mobile
 
-## Pierwsze uruchomienie
+**Your music library, offline on Android.**<br>
+A private collection on your phone, and a remote for [Saga](https://github.com/ajozefczak/saga-player) on your computer.
 
-Pobierz SAGA-Mobile.apk z [najnowszego wydania](https://github.com/ajozefczak/SAGA-Mobile/releases/latest). Od wersji 0.3 aplikacja ma identyfikator pl.saga.mobile.app i stały klucz podpisu, więc instaluje się obok 0.2 i starszych. Każda z nich ma własną bibliotekę: zaimportuj nagrania ponownie, zanim usuniesz starą. Zachowaj oryginały, bo usunięcie aplikacji usuwa jej bibliotekę.
+[![Build](https://github.com/ajozefczak/SAGA-Mobile/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/ajozefczak/SAGA-Mobile/actions/workflows/android.yml)
+[![Release](https://img.shields.io/github/v/release/ajozefczak/SAGA-Mobile?label=release&color=c3dca0&labelColor=17211b)](https://github.com/ajozefczak/SAGA-Mobile/releases/latest)
+![Android 8 or newer](https://img.shields.io/badge/Android-8%2B-c3dca0?labelColor=17211b)
 
-## Aktualizacje
+[**Download APK**](https://github.com/ajozefczak/SAGA-Mobile/releases/latest/download/SAGA-Mobile.apk) · [Guide](docs/GUIDE.md) · [Saga for Windows](https://github.com/ajozefczak/saga-player) · [Polski](README.pl.md)
 
-Settings → Updates → Check for updates. Raz dziennie przy starcie aplikacja sama sprawdza GitHub (można to wyłączyć) i pokazuje zieloną strzałkę u góry, gdy jest nowa wersja. Instalację zawsze potwierdzasz. Biblioteka i ustawienia zostają.
+<img src="docs/images/hero.webp" alt="SAGA Mobile: home, player, albums and desktop remote" width="100%">
 
-Każdy push do main buduje APK i publikuje wydanie build-N. Wymaga to publicznego repozytorium oraz sekretów Actions SAGA_KEYSTORE (plik PKCS12 w base64, alias saga) i SAGA_KEYSTORE_PASSWORD. Zachowaj kopię klucza: bez niego istniejące instalacje nie przyjmą kolejnych aktualizacji. Bez sekretów APK powstaje tylko jako artefakt.
+</div>
 
-- ☰ → Yggdrasil: importuj nagrania jako Music, Music videos albo Concerts. Poczekaj na podsumowanie przed zamknięciem aplikacji. Kopie i metadane zapisują się w prywatnym katalogu oraz SQLite. Identyczne pliki wykrywane są przez SHA-256.
-- Import from YouTube: pojedynczy adres HTTPS, z potwierdzeniem na telefonie. Wymaga sieci. Obsługa serwisu zależy od yt-dlp i dostępności materiału. Brak importu całych playlist i aktualizacji narzędzi z poziomu aplikacji.
-- Menu obejmuje Sanctuary, kolekcje, relacje, playlisty, wyszukiwanie, Listening Room, Canvas, koncerty i Saga TV. Dotknij tytułu w dolnym pasku, by otworzyć duży odtwarzacz. Część funkcji edycji wymaga aktualnego WebView.
-- Odtwarzanie muzyki na pierwszym planie korzysta z WebView, w tle z Media3. Efekty Web Audio, wideo i wizualizacje nie przechodzą do natywnego odtwarzacza. Pliki wideo warto importować przez Yggdrasil, a nie tymczasowy selektor wideo.
-- Playlisty, poprawki tagów, teksty, ustawienia i historia są lokalne w pamięci WebView. Brak transkodowania serwerowego, synchronizacji z innymi telefonami i obsługi wielu kont.
+## Highlights
 
-## Wygląd
+- **Offline and private.** Music, covers and history live in Yggdrasil, a library stored only on your phone. No account and no server needed.
+- **Sync from your computer.** Copy favorites, playlists, albums or everything from your Jellyfin library through Saga for Windows.
+- **Remote for the desktop.** Control playback, volume and Saga TV on your computer from a full-screen remote.
+- **The Saga look.** The same pages and themes as the Windows app, laid out for a phone: Listening Room, lyrics, equalizer, concerts and Canvas.
+- **Plays in the background** with Android media controls.
+- **Updates itself.** New versions install from inside the app.
 
-Kolory, motywy i strony pochodzą z saga-player. Układ telefonu (dolne zakładki, mini odtwarzacz, arkusze) jest w phone.css i phone.js, a kroje pisma w fonts.css. Przy przenoszeniu style.css z saga-player usuń całą linię @import: pozostawiony fragment unieważnia paletę kolorów. Licencje fontów: katalog licenses.
+<img src="docs/images/library.webp" alt="Album page, Listening Room and player" width="100%">
 
-## Pilot
+## Get started
 
-Na zaktualizowanym komputerze: Settings → Jellyfin → Mobile remote → Enable. Na telefonie: ikona komputera u góry, adres IP:port i kod z komputera. Pilot to osobny pełny ekran (desktop-remote.js). Okładkę pokazuje, gdy ten sam utwór jest w bibliotece telefonu, bo komputer jej nie przesyła. Telefon pamięta adres, a kod tylko do zamknięcia aplikacji. Dla telewizji na komputerze użyj zamiast tego desktopowego Saga TV → Remote. Na telefonie działa wyłącznie klient, bez serwera zdalnego sterowania. Sesja TV i odtwarzacz desktopowy korzystają z jednego odbiornika, uruchomienie nowej sesji zastępuje poprzednią. Włączaj tylko w zaufanej sieci Wi-Fi: lokalny HTTP nie szyfruje kodu, tytułu ani poleceń. Wyłącz odbiornik po zakończeniu.
+You need Android 8 or newer with an up-to-date Android System WebView.
 
-## Synchronizacja muzyki z komputera
+1. Download [**SAGA-Mobile.apk**](https://github.com/ajozefczak/SAGA-Mobile/releases/latest/download/SAGA-Mobile.apk) on your phone and open it.
+2. Allow installation from your browser if Android asks.
+3. Open **☰ → Yggdrasil** to import files, or sync from your computer.
 
-1. Na komputerze: Settings → Jellyfin → Mobile remote, zaznacz „Let the paired phone download music” i kliknij Enable.
-2. Na telefonie: ikona komputera, połącz się kodem i wybierz „Sync music” (albo „Sync from computer” na stronie Yggdrasil).
-3. Wybierz ulubione, konkretne playlisty i albumy albo całą bibliotekę, potem „Sync now”.
+Later versions install from **Settings → Updates**.
 
-Telefon pobiera oryginalne pliki z Jellyfina razem z okładkami, tagami i playlistami. Formaty, których telefon nie odtworzy (np. ALAC, WMA), Jellyfin zamienia na MP3 320 kb/s. Kolejna synchronizacja pobiera tylko nowe i zmienione pliki, a przerwana rusza od miejsca, w którym stanęła. Działa w tle, postęp widać w powiadomieniu.
+## Sync music from your computer
 
-- Ulubione działają w obie strony: wygrywa strona, na której coś się zmieniło od ostatniej synchronizacji. To jedyna rzecz, którą telefon zapisuje w Jellyfinie.
-- Playlisty idą tylko z komputera na telefon. Zmiany w skopiowanej playliście nadpisze następna synchronizacja, playlisty utworzone na telefonie zostają nietknięte.
-- Synchronizacja nigdy nie usuwa utworów z telefonu, gdy znikną z komputera. Utwór usunięty z telefonu wróci, jeśli nadal należy do wybranej muzyki.
-- Adres i token Jellyfina nie opuszczają komputera, ale pliki i kod idą po sieci lokalnej bez szyfrowania. Używaj tylko w zaufanym Wi-Fi.
-- Komputer musi mieć wersję SAGI z tą funkcją.
+<img src="docs/images/sync.webp" alt="Desktop remote, choosing music and sync progress" width="100%">
 
-## Budowanie
+1. In Saga for Windows open **Settings → Jellyfin → Mobile remote**, allow music downloads and choose **Enable for 2 hours**.
+2. On the phone tap the computer icon, enter the address and code, then tap **Sync music**.
+3. Pick favorites, playlists, albums or everything, and tap **Sync now**.
 
-JDK 17, Android SDK 35, Gradle 8.11.1. Uruchom gradle assembleRelease testReleaseUnitTest. Test widoków: Chrome i playwright-core, node smoke.cjs. Projekt używa AndroidX Media3, yt-dlp i FFmpeg przez [youtubedl-android](https://github.com/yausername/youtubedl-android). Wersja testowa, bez gwarancji zgodności wszystkich kodeków i zachowań desktopowych.
+Later syncs copy only what is new, and an interrupted one continues where it stopped. Favorites sync both ways. Music that disappears from the computer stays on your phone.
+
+Use trusted Wi-Fi only: music and the pairing code travel over unencrypted local HTTP. Your Jellyfin address and token never leave the computer.
+
+<sub>Screenshots show the real interface with an invented sample library.</sub>
+
+## Documentation
+
+| | |
+|---|---|
+| [Guide](docs/GUIDE.md) | Importing, syncing, the remote, updates and known limits |
+| [Development](docs/DEVELOPMENT.md) | Building, tests, signing and releases |
+| [Saga for Windows](https://github.com/ajozefczak/saga-player) | The desktop player this app pairs with |
+
+## Feedback
+
+Found a bug or missing something? [Open an issue](https://github.com/ajozefczak/SAGA-Mobile/issues/new/choose).
+
+## Credits
+
+Built with [AndroidX Media3](https://developer.android.com/media/media3), [youtubedl-android](https://github.com/yausername/youtubedl-android), yt-dlp and FFmpeg. Manrope, DM Sans and Noto Symbols are used under the SIL Open Font License; see [licenses](licenses). SAGA Mobile is not affiliated with Jellyfin or YouTube.

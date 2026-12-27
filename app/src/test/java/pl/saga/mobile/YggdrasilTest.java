@@ -13,7 +13,7 @@ import org.robolectric.shadows.ShadowMediaMetadataRetriever;
 import static org.junit.Assert.*;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk=34,manifest=Config.NONE)
+@Config(sdk=35,manifest=Config.NONE)
 public class YggdrasilTest {
     private static final String ITEM="a".repeat(32);
     private final Context context=RuntimeEnvironment.getApplication();

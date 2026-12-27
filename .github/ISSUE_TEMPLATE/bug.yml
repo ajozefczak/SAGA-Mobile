@@ -1,0 +1,23 @@
+name: Bug report
+description: Something in SAGA Mobile does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Describe the steps, what you expected and what you saw. Screenshots help.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown in Settings → Updates.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Phone and Android version
+      placeholder: Pixel 8, Android 15
