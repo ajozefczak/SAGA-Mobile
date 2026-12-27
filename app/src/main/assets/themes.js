@@ -132,7 +132,8 @@ function openSettings(section='appearance'){
       $('#prefDefault').onclick=()=>{applySidebarWidth(window.innerWidth<=700?72:226,true);sync()};
       sync();
     }
-    if(id==='server'||id==='updates'){panel.innerHTML='<h4>Yggdrasil · SAGA Mobile 0.2</h4><p>Private library on this phone. No server or network required.</p><button class="primary" id="goLocal">Manage library</button>'; $('#goLocal').onclick=()=>{dialog.close();Ygg.open()}}
+    if(id==='updates')SagaUpdates.panel(panel);
+    if(id==='server'){panel.innerHTML='<h4>Yggdrasil</h4><p>Private library on this phone. No server or network required.</p><button class="primary" id="goLocal">Manage library</button>'; $('#goLocal').onclick=()=>{dialog.close();Ygg.open()}}
   }
   root.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>show(b.dataset.section));
   show(section);

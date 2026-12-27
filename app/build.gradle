@@ -1,14 +1,29 @@
 plugins { id 'com.android.application' version '8.9.2' }
+// CI passes the run number and the permanent signing key; local builds fall back to the debug key.
+def build = (System.getenv('SAGA_BUILD') ?: '3') as int
+def keyFile = System.getenv('SAGA_KEYSTORE_FILE')
 android {
     namespace 'pl.saga.mobile'
     compileSdk 35
     buildToolsVersion '35.0.0'
     defaultConfig {
-        applicationId 'pl.saga.mobile.yggdrasil'
+        applicationId 'pl.saga.mobile.app'
         minSdk 26
         targetSdk 35
-        versionCode 2
-        versionName '0.2.0'
+        versionCode build
+        versionName "0.3.${build}"
+    }
+    signingConfigs {
+        if (keyFile) saga {
+            storeFile file(keyFile)
+            storeType 'pkcs12'
+            storePassword System.getenv('SAGA_KEYSTORE_PASSWORD')
+            keyAlias 'saga'
+            keyPassword System.getenv('SAGA_KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes {
+        release { signingConfig keyFile ? signingConfigs.saga : signingConfigs.debug }
     }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {
@@ -22,4 +37,5 @@ dependencies {
     implementation 'androidx.media3:media3-exoplayer:1.6.1'
     implementation 'androidx.media3:media3-session:1.6.1'
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
 }

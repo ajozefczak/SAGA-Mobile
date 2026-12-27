@@ -65,6 +65,23 @@ const path=require('path'),fs=require('fs'),assert=require('node:assert/strict')
  assert.ok(await page.isVisible('#nowPlayingPanel'));
  await page.tap('#nowPanelClose');
  assert.ok(await page.isVisible('#tabs'));
+ // In-app updates: check, offer, download, confirm, and a refused install.
+ await page.evaluate(()=>{
+   Vault.version=()=>'0.3.101';
+   Vault.checkUpdate=()=>setTimeout(()=>sagaUpdate({type:'checked',available:true,latest:'0.3.102',mb:196}),10);
+   Vault.installUpdate=()=>{sagaUpdate({type:'progress',percent:42})};
+   openSettings('updates');
+ });
+ await page.tap('#updateAction');
+ await page.waitForFunction(()=>document.querySelector('#updateAction').textContent==='Update & restart');
+ assert.equal(await page.isVisible('#updateReady'),true);
+ await page.tap('#updateAction');
+ assert.match(await page.innerText('#updateStatus'),/42%/);
+ assert.equal(await page.isDisabled('#updateAction'),true);
+ await page.evaluate(()=>sagaUpdate({type:'confirm'}));
+ await page.evaluate(()=>sagaUpdate({type:'failed',reason:'cancelled'}));
+ assert.equal(await page.isDisabled('#updateAction'),false);
+ await page.evaluate(()=>dialog.close());
  // Desktop remote against a fake receiver that speaks the saga-player protocol.
  await page.evaluate(()=>{
    window.sent=[];window.desk={mode:'music',title:'Desktop song',artist:'Artist',progress:20,volume:50,playing:true};

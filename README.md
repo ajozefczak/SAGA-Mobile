@@ -1,10 +1,16 @@
-# SAGA Mobile 0.2 · Yggdrasil
+# SAGA Mobile · Yggdrasil
 
 Mobilna wersja Sagi oparta na widokach [saga-player](https://github.com/ajozefczak/saga-player/tree/f407b0dddfb16d3ae4bae99570e8da907a0a2ddf). Android 8+ z aktualnym Android System WebView. Do korzystania z lokalnej kolekcji nie jest potrzebny Jellyfin ani konto.
 
 ## Pierwsze uruchomienie
 
-Z ostatniego zielonego przebiegu [Actions](https://github.com/ajozefczak/SAGA-Mobile/actions/workflows/android.yml) pobierz archiwum SAGA-Mobile i otwórz znajdujący się w nim APK. Pakiet testowy pl.saga.mobile.yggdrasil można zainstalować obok 0.1. Każda instalacja ma własną bibliotekę. Zachowaj oryginały: usunięcie aplikacji usuwa bibliotekę, a kolejne kompilacje debug mogą mieć inne klucze podpisu.
+Pobierz SAGA-Mobile.apk z [najnowszego wydania](https://github.com/ajozefczak/SAGA-Mobile/releases/latest). Od wersji 0.3 aplikacja ma identyfikator pl.saga.mobile.app i stały klucz podpisu, więc instaluje się obok 0.2 i starszych. Każda z nich ma własną bibliotekę: zaimportuj nagrania ponownie, zanim usuniesz starą. Zachowaj oryginały, bo usunięcie aplikacji usuwa jej bibliotekę.
+
+## Aktualizacje
+
+Settings → Updates → Check for updates. Raz dziennie przy starcie aplikacja sama sprawdza GitHub (można to wyłączyć) i pokazuje zieloną strzałkę u góry, gdy jest nowa wersja. Instalację zawsze potwierdzasz. Biblioteka i ustawienia zostają.
+
+Każdy push do main buduje APK i publikuje wydanie build-N. Wymaga to publicznego repozytorium oraz sekretów Actions SAGA_KEYSTORE (plik PKCS12 w base64, alias saga) i SAGA_KEYSTORE_PASSWORD. Zachowaj kopię klucza: bez niego istniejące instalacje nie przyjmą kolejnych aktualizacji. Bez sekretów APK powstaje tylko jako artefakt.
 
 - ☰ → Yggdrasil: importuj nagrania jako Music, Music videos albo Concerts. Poczekaj na podsumowanie przed zamknięciem aplikacji. Kopie i metadane zapisują się w prywatnym katalogu oraz SQLite. Identyczne pliki wykrywane są przez SHA-256.
 - Import from YouTube: pojedynczy adres HTTPS, z potwierdzeniem na telefonie. Wymaga sieci. Obsługa serwisu zależy od yt-dlp i dostępności materiału. Brak importu całych playlist i aktualizacji narzędzi z poziomu aplikacji.
@@ -22,4 +28,4 @@ Na zaktualizowanym komputerze: Settings → Jellyfin → Mobile remote → Enabl
 
 ## Budowanie
 
-JDK 17, Android SDK 35, Gradle 8.11.1. Uruchom gradle assembleDebug testDebugUnitTest. Test widoków: Chrome i playwright-core, node smoke.cjs. Projekt używa AndroidX Media3, yt-dlp i FFmpeg przez [youtubedl-android](https://github.com/yausername/youtubedl-android). Wersja testowa, bez gwarancji zgodności wszystkich kodeków i zachowań desktopowych.
+JDK 17, Android SDK 35, Gradle 8.11.1. Uruchom gradle assembleRelease testReleaseUnitTest. Test widoków: Chrome i playwright-core, node smoke.cjs. Projekt używa AndroidX Media3, yt-dlp i FFmpeg przez [youtubedl-android](https://github.com/yausername/youtubedl-android). Wersja testowa, bez gwarancji zgodności wszystkich kodeków i zachowań desktopowych.

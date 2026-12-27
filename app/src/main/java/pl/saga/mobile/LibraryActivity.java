@@ -1,7 +1,9 @@
 package pl.saga.mobile;
 
+import android.annotation.SuppressLint;
 import android.app.*;
 import android.content.*;
+import android.content.pm.PackageInstaller;
 import android.net.Uri;
 import android.os.*;
 import android.webkit.*;
@@ -27,10 +29,30 @@ public final class LibraryActivity extends Activity {
     MediaController controller;
     ListenableFuture<MediaController> pending;
     boolean background;
+    private Updater.Release update;
+    private final ExecutorService updates=Executors.newSingleThreadExecutor();
+    private final BroadcastReceiver installStatus=new BroadcastReceiver(){
+        @SuppressWarnings("deprecation")
+        @Override public void onReceive(Context c,Intent i){
+            if(!Updater.TOKEN.equals(i.getStringExtra("token")))return;
+            int status=i.getIntExtra(PackageInstaller.EXTRA_STATUS,PackageInstaller.STATUS_FAILURE);
+            if(status==PackageInstaller.STATUS_PENDING_USER_ACTION){
+                Intent confirm=i.getParcelableExtra(Intent.EXTRA_INTENT);
+                if(confirm==null){updateFailed("install");return;}
+                js("window.sagaUpdate?.({type:'confirm'})");
+                startActivity(confirm);
+            }else if(status==PackageInstaller.STATUS_FAILURE_ABORTED)updateFailed("cancelled");
+            else if(status==PackageInstaller.STATUS_FAILURE_CONFLICT||status==PackageInstaller.STATUS_FAILURE_INCOMPATIBLE)updateFailed("conflict");
+            else if(status!=PackageInstaller.STATUS_SUCCESS)updateFailed("install");
+        }
+    };
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         db=new Yggdrasil(getApplicationContext());
+        IntentFilter filter=new IntentFilter(Updater.ACTION);
+        if(Build.VERSION.SDK_INT>=33)registerReceiver(installStatus,filter,Context.RECEIVER_NOT_EXPORTED);
+        else registerUnprotected(filter);
         web=new WebView(this);
         web.setBackgroundColor(0xff111513);
         // WebView ignores its own padding, so the bars and the keyboard are kept clear by a frame around it.
@@ -116,6 +138,12 @@ public final class LibraryActivity extends Activity {
     private void js(String script){
         runOnUiThread(()->{if(!isDestroyed())web.evaluateJavascript(script,null);});
     }
+    /** Before Android 13 any app can reach this receiver, which is why it checks Updater.TOKEN. */
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
+    private void registerUnprotected(IntentFilter filter){
+        registerReceiver(installStatus,filter);
+    }
+    private void updateFailed(String reason){js("window.sagaUpdate?.({type:'failed',reason:'"+reason+"'})");}
     void notice(String text){
         runOnUiThread(()->Toast.makeText(this,text,Toast.LENGTH_LONG).show());
     }
@@ -165,6 +193,34 @@ public final class LibraryActivity extends Activity {
             try(FileOutputStream file=new FileOutputStream(db.file(id+".jpg"))){
                 file.write(android.util.Base64.decode(data,0));return true;
             }catch(Exception e){return false;}
+        }
+        @JavascriptInterface public String version(){
+            try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "";}
+        }
+        @JavascriptInterface public void checkUpdate(){
+            updates.execute(()->{
+                try{
+                    Updater.Release found=Updater.latest();
+                    boolean available=found.build>Updater.installed(LibraryActivity.this);
+                    update=available?found:null;
+                    js("window.sagaUpdate?.({type:'checked',available:"+available+",latest:'0.3."+found.build+"',mb:"+((found.size+(1<<19))>>20)+"})");
+                }catch(Exception e){updateFailed("check");}
+            });
+        }
+        @JavascriptInterface public void installUpdate(){
+            updates.execute(()->{
+                Updater.Release target=update;
+                if(target==null){updateFailed("check");return;}
+                if(!Updater.allowed(LibraryActivity.this)){
+                    updateFailed("permission");
+                    runOnUiThread(()->startActivity(Updater.permission(LibraryActivity.this)));
+                    return;
+                }
+                File file;
+                try{file=Updater.download(LibraryActivity.this,target,n->js("window.sagaUpdate?.({type:'progress',percent:"+n+"})"));}
+                catch(Exception e){updateFailed("download");return;}
+                try{Updater.install(LibraryActivity.this,file);}catch(Exception e){updateFailed("install");}
+            });
         }
         @JavascriptInterface public void bars(String color){
             if(color==null||!color.matches("#[0-9a-fA-F]{6}"))return;
@@ -232,7 +288,8 @@ public final class LibraryActivity extends Activity {
     }
     @Override protected void onDestroy(){
         if(pending!=null)MediaController.releaseFuture(pending);
-        remote.shutdownNow();web.destroy();io.execute(db::close);
+        unregisterReceiver(installStatus);
+        updates.shutdownNow();remote.shutdownNow();web.destroy();io.execute(db::close);
         super.onDestroy();
     }
 }
