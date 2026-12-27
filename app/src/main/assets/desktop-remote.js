@@ -3,7 +3,7 @@
 // status returns {mode,title,artist,progress,volume,playing}; everything else is a one-way command.
 const DesktopRemote=(()=>{
  const root=$('#desktopRemote'),opener=$('#mobileRemote'),HOLD=1700,RETRIES=4;
- let pair=null,connected=false,mode='',state={},held={},failures=0,timer=0,seq=Math.floor(Math.random()*1e8),artKey=null;
+ let pair=null,connected=false,goal='remote',mode='',state={},held={},failures=0,timer=0,seq=Math.floor(Math.random()*1e8),artKey=null;
  const icon=d=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
  const el=name=>root.querySelector(`[data-r="${name}"]`);
  const lastAddress=()=>{try{return localStorage.getItem('saga-desktop-address')||''}catch{return ''}};
@@ -15,8 +15,8 @@ const DesktopRemote=(()=>{
 
  function showPairing(message=''){
   connected=false;mode='';artKey=null;clearTimeout(timer);opener.classList.remove('paired');
-  root.className='dr-pairing';
-  root.innerHTML=shell(`<div class="dr-body"><h1>Connect your computer</h1>
+  SagaSync.leave();root.className='dr-pairing';
+  root.innerHTML=shell(`<div class="dr-body"><h1>${goal==='sync'?'Sync your music':'Connect your computer'}</h1>
    <p>In Saga on your computer open <b>Settings → Jellyfin → Mobile remote</b>, or <b>Saga TV → Remote</b>, then copy the address and code.</p>
    <form><label>Address<input name="address" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="192.168.1.20:51234"></label>
    <label>Pairing code<input name="code" required autocomplete="off" inputmode="numeric" maxlength="8" pattern="[0-9]{8}" placeholder="••••••••"></label>
@@ -37,7 +37,7 @@ const DesktopRemote=(()=>{
  }
 
  function showControls(next){
-  mode=next;artKey=null;
+  mode=next;artKey=null;SagaSync.leave();
   const transport=(prev,following)=>`<div class="dr-transport">
     ${mode==='tv'?'':`<button data-cmd="shuffle" aria-label="Toggle shuffle">⤨</button>`}
     <button data-cmd="prev" aria-label="${prev}">⏮</button>
@@ -51,9 +51,20 @@ const DesktopRemote=(()=>{
     ${transport('Previous track','Next track')}
     <div class="dr-volume"><button data-step="-5" aria-label="Volume down">−</button>
      <label><span>Computer volume <b data-r="level"></b></span><input class="dr-range" type="range" min="0" max="100" data-range="volume" data-r="volume" aria-label="Computer volume"></label>
-     <button data-step="5" aria-label="Volume up">+</button></div>`;
+     <button data-step="5" aria-label="Volume up">+</button></div>
+    <button class="dr-sync" data-act="sync">${icon('M20 11a8 8 0 0 0-14-5L3 9 M3 4v5h5 M4 13a8 8 0 0 0 14 5l3-3 M21 20v-5h-5')}<span><b>Sync music</b><small>Copy songs from Jellyfin to this phone</small></span></button>`;
   root.className='dr-live dr-'+mode;
   root.innerHTML=shell(`<div class="dr-body">${body}<div class="dr-foot"><span class="dr-link" data-r="link" role="status"></span><button data-act="disconnect">Disconnect</button></div></div>`);
+ }
+
+ // Songs, playlists and favorites from the computer's Jellyfin library.
+ function showSync(){
+  clearTimeout(timer);++seq;mode='sync';root.className='dr-syncing';
+  root.innerHTML=shell('<div class="dr-body" data-r="sync"></div>');
+  SagaSync.show(el('sync'),pair,{allowed:!connected||!!state.sync,back:()=>{
+   goal='remote';if(!connected)return showPairing();
+   mode='';showControls('music');paint();send('status');
+  }});
  }
 
  // Right after a tap the desktop still reports the old value; keep the new one until it catches up.
@@ -61,7 +72,7 @@ const DesktopRemote=(()=>{
  function fill(range,value){if(!range||range.matches(':active'))return;range.value=value;range.style.setProperty('--fill',value+'%')}
 
  function paint(){
-  if(!connected)return;
+  if(!connected||mode==='sync')return;
   const link=el('link');link.textContent=failures?'Reconnecting…':'Connected · '+pair.address;link.classList.toggle('lost',failures>0);
   root.classList.toggle('dr-playing',mode==='tv'||!!state.playing);
   if(mode==='tv')return;
@@ -102,8 +113,9 @@ const DesktopRemote=(()=>{
   if(!raw){paint();later(350);return}
   let data;try{data=JSON.parse(raw)}catch{later(1200);return}
   if(!connected){connected=true;opener.classList.add('paired');try{localStorage.setItem('saga-desktop-address',pair.address)}catch{}}
-  const next=data.mode==='tv'?'tv':'music';if(next!==mode)showControls(next);
-  state=data;
+  const next=data.mode==='tv'?'tv':'music';state=data;
+  if(goal==='sync'&&next==='music')return showSync();
+  if(next!==mode)showControls(next);
   for(const [key,h] of Object.entries(held))if(Date.now()<h.until)state[key]=h.value;else delete held[key];
   paint();later(1200);
  };
@@ -111,6 +123,7 @@ const DesktopRemote=(()=>{
  root.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.act==='close')return close();
+  if(b.dataset.act==='sync'){goal='sync';return showSync()}
   if(b.dataset.act==='disconnect'){pair=null;held={};failures=0;++seq;return showPairing()}
   if(b.dataset.step){
    const v=Math.max(0,Math.min(100,(state.volume||0)+Number(b.dataset.step)));
@@ -130,14 +143,17 @@ const DesktopRemote=(()=>{
   const type=e.target.dataset.range;if(!type)return;
   hold(type==='seek'?'progress':'volume',Number(e.target.value));send(type+':'+e.target.value);
  });
- document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else if(connected&&!root.hidden)send('status')});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else if(connected&&!root.hidden&&mode!=='sync')send('status')});
 
  const behind=on=>{for(const node of document.querySelectorAll('.shell,#sidebar,.player,#tabs'))node.inert=on;document.body.classList.toggle('remote-open',on)};
- function open(){
+ function open(target='remote'){
+  goal=target==='sync'||SagaSync.running()?'sync':'remote';
   root.hidden=false;behind(true);
-  if(connected){paint();send('status')}else showPairing();
+  if(goal==='sync'&&(connected||SagaSync.running()))showSync();
+  else if(connected&&mode==='sync'){mode='';showControls('music');paint();send('status')}
+  else if(connected){paint();send('status')}else showPairing();
   root.querySelector('[data-act=close]').focus();
  }
- function close(){clearTimeout(timer);root.hidden=true;behind(false);opener.focus()}
+ function close(){clearTimeout(timer);SagaSync.leave();root.hidden=true;behind(false);opener.focus()}
  return {open,close,isOpen:()=>!root.hidden};
 })();
