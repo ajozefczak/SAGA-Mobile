@@ -5,12 +5,20 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: saga-apk-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      build: ${{ steps.version.outputs.build }}
+      signed: ${{ steps.key.outputs.signed }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -18,19 +26,58 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - name: Number this build
+        id: version
+        run: echo "build=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_OUTPUT"
+      - name: Load the signing key
+        id: key
+        if: github.ref == 'refs/heads/main'
+        env:
+          KEYSTORE: ${{ secrets.SAGA_KEYSTORE }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/saga.p12"
+            echo "file=$RUNNER_TEMP/saga.p12" >> "$GITHUB_OUTPUT"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::SAGA_KEYSTORE is not set. This APK uses a temporary key and will not be published as an update."
+          fi
       - name: Assemble and test
-        run: gradle --no-daemon assembleDebug testDebugUnitTest
+        env:
+          SAGA_BUILD: ${{ steps.version.outputs.build }}
+          SAGA_KEYSTORE_FILE: ${{ steps.key.outputs.file }}
+          SAGA_KEYSTORE_PASSWORD: ${{ secrets.SAGA_KEYSTORE_PASSWORD }}
+        run: gradle --no-daemon assembleRelease testReleaseUnitTest
       - name: Phone UI test
         run: |
           npm install --no-save --ignore-scripts playwright-core@1.55.0
           node smoke.cjs
       - name: Verify APK
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk SAGA-Mobile.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify SAGA-Mobile.apk
+          cp app/build/outputs/apk/release/app-release.apk SAGA-Mobile.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs SAGA-Mobile.apk
           sha256sum SAGA-Mobile.apk
       - uses: actions/upload-artifact@v4
         with:
           name: SAGA-Mobile
           path: SAGA-Mobile.apk
           if-no-files-found: error
+
+  publish:
+    needs: apk
+    if: github.ref == 'refs/heads/main' && needs.apk.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SAGA-Mobile
+      - name: Publish the tested APK for the in-app updater
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: build-${{ needs.apk.outputs.build }}
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 ||
+          gh release create "$TAG" SAGA-Mobile.apk --target "$GITHUB_SHA" --latest --title "SAGA Mobile 0.3.${TAG#build-}" --notes "Automated build from main (${GITHUB_SHA:0:8})."
