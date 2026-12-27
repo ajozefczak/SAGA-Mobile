@@ -106,7 +106,16 @@ public final class LibraryActivity extends Activity {
     void notice(String text){
         runOnUiThread(()->Toast.makeText(this,text,Toast.LENGTH_LONG).show());
     }
+    private final ExecutorService remote=Executors.newSingleThreadExecutor();
     private final class Bridge {
+        @JavascriptInterface public void send(String addr,String code,String cmd,int seq){
+            remote.execute(()->{
+                String data;
+                try{data=JSONObject.quote(RemoteClient.send(addr,code,cmd));}
+                catch(Exception e){data="null";}
+                js("window.pairResult?.("+seq+","+data+")");
+            });
+        }
         @JavascriptInterface public void pick(String type){
             if(!Arrays.asList("Audio","MusicVideo","Video").contains(type))return;
             runOnUiThread(()->{
@@ -206,7 +215,7 @@ public final class LibraryActivity extends Activity {
     }
     @Override protected void onDestroy(){
         if(pending!=null)MediaController.releaseFuture(pending);
-        web.destroy();io.execute(db::close);
+        remote.shutdownNow();web.destroy();io.execute(db::close);
         super.onDestroy();
     }
 }
