@@ -80,4 +80,6 @@ jobs:
           TAG: build-${{ needs.apk.outputs.build }}
         run: |
           gh release view "$TAG" > /dev/null 2>&1 ||
-          gh release create "$TAG" SAGA-Mobile.apk --target "$GITHUB_SHA" --latest --title "SAGA Mobile 0.3.${TAG#build-}" --notes "Automated build from main (${GITHUB_SHA:0:8})."
+          gh release create "$TAG" SAGA-Mobile.apk --target "$GITHUB_SHA" --latest --title "SAGA Mobile 0.3.${TAG#build-}" --notes "Download **SAGA-Mobile.apk** on Android 8 or newer and open it. Installed copies update from **Settings → Updates**.
+
+          [Commits](https://github.com/$GH_REPO/commits/$GITHUB_SHA)"
