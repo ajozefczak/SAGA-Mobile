@@ -144,6 +144,7 @@ const Ygg=(()=>{
  function back(){
    const modal=document.querySelector('dialog[open]');
    if(modal)modal.close();
+   else if(DesktopRemote.isOpen())DesktopRemote.close();
    else if(document.body.classList.contains('drawer'))document.body.classList.remove('drawer');
    else if(player.classList.contains('expanded'))setPlayerExpanded(false);
    else if(!$('#nowPlayingPanel').hidden)setNowPanelOpen(false);
@@ -170,42 +171,9 @@ const Ygg=(()=>{
    $('#sagaMenu').onclick=()=>document.body.classList.toggle('drawer');
    $('#veil').onclick=()=>document.body.classList.remove('drawer');
    $('#sidebar').addEventListener('click',e=>{if(e.target.closest('button,a'))document.body.classList.remove('drawer')});
-   $('#mobileRemote').onclick=()=>phoneRemote();
+   $('#mobileRemote').onclick=()=>DesktopRemote.open();
    $('#now').addEventListener('click',()=>{if(current&&!player.classList.contains('expanded'))setPlayerExpanded(true)});
  });
  return {api,render:renderVault,open,back,sleep,wake,reload,progress};
 })();
 
-function phoneRemote(){
- modal(`<h2>SAGA Desktop</h2><p>On your computer open Settings → Jellyfin → Mobile remote or Saga TV → Remote. Use trusted Wi-Fi only: commands and the code travel over local HTTP.</p>
- <form id="pairPc"><label>Computer address<input required placeholder="192.168.1.20:51234"></label>
- <label>Pairing code<input type="password" inputmode="numeric" required pattern="[0-9]{8}" maxlength="8"></label>
- <button class="primary">Connect</button></form>
- <p id="pcStatus" role="status"></p><div id="pcControls" hidden>
- <h3 id="pcTitle"></h3><div class="chips"><button class="chip" data-pc="prev">⏮</button><button class="primary" data-pc="pause">Play / Pause</button><button class="chip" data-pc="next">⏭</button></div>
- <div id="pcMusic"><label>Position<input type="range" id="pcSeek"></label><label>Volume<input type="range" id="pcVolume"></label>
- <button class="chip" data-pc="shuffle">Shuffle</button><button class="chip" data-pc="repeat">Repeat</button></div>
- <div id="pcTv"><button class="chip" data-pc="start">From start</button><button class="chip" data-pc="live">Live</button><button class="chip" data-pc="retro">Retro</button></div>
- <button class="chip" id="disconnectPc">Disconnect</button></div>`);
- const form=$('#pairPc'),status=$('#pcStatus'),controls=$('#pcControls');
- let timer,seq=Math.floor(Math.random()*1e8);
- function send(cmd){clearTimeout(timer);Vault.send(form.elements[0].value.trim().replace(/^http:\/\//,'').replace(/\/$/,''),form.elements[1].value,cmd,++seq)}
- window.pairResult=(n,raw)=>{
-   if(n!==seq||!form.isConnected||!dialog.open)return;
-   if(raw===null){status.textContent='Connection failed. Check address and code.';form.hidden=false;controls.hidden=true;return}
-   if(!raw){timer=setTimeout(()=>send('status'),300);return}
-   const data=JSON.parse(raw);
-   form.hidden=true;controls.hidden=false;status.textContent='Connected';
-   $('#pcMusic').hidden=data.mode==='tv';$('#pcTv').hidden=data.mode!=='tv';
-   $('#pcTitle').textContent=data.mode==='tv'?'Saga TV':[data.title,data.artist].filter(Boolean).join(' · ');
-   if(!$('#pcSeek').matches(':active'))$('#pcSeek').value=data.progress||0;
-   if(!$('#pcVolume').matches(':active'))$('#pcVolume').value=data.volume||0;
-   timer=setTimeout(()=>{if(form.isConnected&&dialog.open)send('status')},1200);
- };
- form.onsubmit=e=>{e.preventDefault();status.textContent='Connecting…';send('status')};
- controls.onclick=e=>{if(e.target.dataset.pc)send(e.target.dataset.pc)};
- $('#pcSeek').onchange=e=>send('seek:'+e.target.value);
- $('#pcVolume').onchange=e=>send('volume:'+e.target.value);
- $('#disconnectPc').onclick=()=>dialog.close();
- dialog.addEventListener('close',()=>{clearTimeout(timer);delete window.pairResult},{once:true});
-}

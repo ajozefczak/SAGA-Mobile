@@ -11,9 +11,15 @@ const path=require('path'),fs=require('fs'),assert=require('node:assert/strict')
  const errors=[];
  page.on('pageerror',e=>{errors.push(e.message);console.log('UI error',e.stack)});
  const tracks=['Audio','MusicVideo','Video'].map((Type,i)=>({Type,Id:String(i+1).repeat(64),Artist:'Artist',Name:'Title '+i,Album:'Album',RunTimeTicks:2100000000,Genre:'Rock',Mime:'audio/mpeg'}));
+ // Half a minute of silence, so playback starts instead of showing the error dialog.
+ const wav=Buffer.alloc(44+8000*30,128);
+ wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);
+ wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(8000,28);
+ wav.writeUInt16LE(1,32);wav.writeUInt16LE(8,34);wav.write('data',36);wav.writeUInt32LE(wav.length-44,40);
  await page.route('**/*',route=>{
    const name=new URL(route.request().url()).pathname.slice(1);
    if(name==='catalog')return route.fulfill({json:tracks});
+   if(name.startsWith('Audio/'))return route.fulfill({contentType:'audio/wav',body:wav});
    if(!/^[a-zA-Z0-9._-]+$/.test(name))return route.abort();
    return route.fulfill({path:path.resolve('app/src/main/assets',name)});
  });
@@ -34,6 +40,60 @@ const path=require('path'),fs=require('fs'),assert=require('node:assert/strict')
    const p=await api('/Playlists',{method:'POST',body:{Name:'Test',Ids:[songs[0].Id]}});
    if((await api('/Playlists/'+p.Id+'/Items')).Items.length!==1)throw Error('Playlist failure');
  });
+ // The desktop palette and fonts must survive bundling; without them buttons turn dark on dark.
+ const look=await page.evaluate(async()=>{
+   await Promise.all([document.fonts.load('800 20px Manrope'),document.fonts.load('14px "DM Sans"')]);
+   const loaded=[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family.replaceAll('"',''));
+   return {green:getComputedStyle(document.documentElement).getPropertyValue('--green').trim(),loaded};
+ });
+ assert.ok(look.green,'theme palette missing');
+ assert.ok(look.loaded.includes('Manrope')&&look.loaded.includes('DM Sans'),'fonts missing');
+ for(const name of ['home','albums','room','favorites','search']){
+   await page.tap('#tabs [data-view="'+name+'"]');
+   assert.equal(await page.getAttribute('#tabs [aria-current]','data-view'),name);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ }
+ await page.fill('#search','Title');
+ await page.waitForSelector('#main [data-track]');
+ await page.tap('#tabs [data-view="home"]');
+ assert.equal(await page.isVisible('#search'),false);
+ await page.evaluate(()=>start(songs,0));
+ await page.tap('#now');
+ assert.ok(await page.locator('.player.expanded').isVisible());
+ assert.equal(await page.isVisible('#tabs'),false);
+ await page.tap('#trackDetails');
+ assert.ok(await page.isVisible('#nowPlayingPanel'));
+ await page.tap('#nowPanelClose');
+ assert.ok(await page.isVisible('#tabs'));
+ // Desktop remote against a fake receiver that speaks the saga-player protocol.
+ await page.evaluate(()=>{
+   window.sent=[];window.desk={mode:'music',title:'Desktop song',artist:'Artist',progress:20,volume:50,playing:true};
+   Vault.send=(address,code,cmd,n)=>{sent.push(cmd);setTimeout(()=>{
+     if(code!=='12345678')return pairResult(n,null);
+     if(cmd==='status')return pairResult(n,JSON.stringify(desk));
+     if(cmd==='pause')desk.playing=!desk.playing;
+     if(cmd.startsWith('volume:'))desk.volume=+cmd.slice(7);
+     pairResult(n,'');
+   },20)};
+ });
+ await page.tap('#mobileRemote');
+ await page.fill('#desktopRemote [name=address]','http://192.168.1.20:51234');
+ await page.fill('#desktopRemote [name=code]','00000000');
+ await page.tap('#desktopRemote .primary');
+ await page.waitForFunction(()=>document.querySelector('.dr-status')?.textContent.startsWith('Could not connect'));
+ assert.equal(await page.evaluate(()=>sent.length),1,'a wrong code must not be retried');
+ await page.fill('#desktopRemote [name=code]','12345678');
+ await page.tap('#desktopRemote .primary');
+ await page.waitForSelector('.dr-play');
+ assert.equal(await page.innerText('.dr-track h1'),'Desktop song');
+ await page.tap('.dr-play');
+ await page.waitForFunction(()=>desk.playing===false);
+ await page.tap('#desktopRemote [data-step="5"]');
+ await page.waitForFunction(()=>desk.volume===55);
+ await page.evaluate(()=>{desk={mode:'tv'}});
+ await page.waitForSelector('#desktopRemote [data-cmd="retro"]');
+ await page.evaluate(()=>Ygg.back());
+ assert.equal(await page.isVisible('#desktopRemote'),false);
  assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
