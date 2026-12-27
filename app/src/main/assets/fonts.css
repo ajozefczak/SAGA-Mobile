@@ -1,0 +1,16 @@
+/* Bundled fonts: the desktop loads these from Google Fonts, the phone works offline.
+   Symbols are part of both families, so Android never swaps controls for emoji. */
+@font-face{font-family:'DM Sans';font-weight:100 1000;font-display:block;src:url(dm-sans-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+2044,U+20AC,U+2122}
+@font-face{font-family:'DM Sans';font-weight:100 1000;font-display:block;src:url(dm-sans-latin-ext.woff2) format('woff2');unicode-range:U+0100-0130,U+0132-0151,U+0154-017F,U+0218-021B,U+0259,U+1E80-1E85,U+1E9E,U+1EF2-1EF9,U+20BD}
+@font-face{font-family:'DM Sans';font-weight:100 1000;font-display:block;src:url(saga-glyphs.woff2) format('woff2');unicode-range:U+2161,U+23ED-23EE,U+25B6}
+@font-face{font-family:'DM Sans';font-weight:100 1000;font-display:block;src:url(symbols-1.woff2) format('woff2');unicode-range:U+2190-2193,U+2197,U+21B6-21B7,U+21BB,U+21C4,U+2212,U+22EF,U+25A4,U+25A7,U+25B7,U+25BB,U+25BE,U+25CE,U+25D6,U+25F7,U+2605-2606,U+263E,U+2661,U+2665,U+266A-266B,U+2713,U+2921-2922,U+2928}
+@font-face{font-family:'DM Sans';font-weight:100 1000;font-display:block;src:url(symbols-2.woff2) format('woff2');unicode-range:U+283F}
+@font-face{font-family:'DM Sans';font-weight:100 1000;font-display:block;src:url(symbols-3.woff2) format('woff2');unicode-range:U+23F9,U+2630,U+2637,U+270E}
+@font-face{font-family:'DM Sans';font-weight:100 1000;font-display:block;src:url(symbols-4.woff2) format('woff2');unicode-range:U+2315,U+24D8,U+2699,U+26F6}
+@font-face{font-family:'Manrope';font-weight:200 800;font-display:block;src:url(manrope-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+2044,U+20AC,U+2122}
+@font-face{font-family:'Manrope';font-weight:200 800;font-display:block;src:url(manrope-latin-ext.woff2) format('woff2');unicode-range:U+0100-0130,U+0132-0151,U+0154-017F,U+0218-021B,U+0259,U+1E80-1E85,U+1E9E,U+1EF2-1EF9,U+20BD}
+@font-face{font-family:'Manrope';font-weight:200 800;font-display:block;src:url(saga-glyphs.woff2) format('woff2');unicode-range:U+2161,U+23ED-23EE,U+25B6}
+@font-face{font-family:'Manrope';font-weight:200 800;font-display:block;src:url(symbols-1.woff2) format('woff2');unicode-range:U+2190-2193,U+2197,U+21B6-21B7,U+21BB,U+21C4,U+2212,U+22EF,U+25A4,U+25A7,U+25B7,U+25BB,U+25BE,U+25CE,U+25D6,U+25F7,U+2605-2606,U+263E,U+2661,U+2665,U+266A-266B,U+2713,U+2921-2922,U+2928}
+@font-face{font-family:'Manrope';font-weight:200 800;font-display:block;src:url(symbols-2.woff2) format('woff2');unicode-range:U+283F}
+@font-face{font-family:'Manrope';font-weight:200 800;font-display:block;src:url(symbols-3.woff2) format('woff2');unicode-range:U+23F9,U+2630,U+2637,U+270E}
+@font-face{font-family:'Manrope';font-weight:200 800;font-display:block;src:url(symbols-4.woff2) format('woff2');unicode-range:U+2315,U+24D8,U+2699,U+26F6}

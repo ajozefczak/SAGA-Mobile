@@ -5,6 +5,7 @@ import android.content.*;
 import android.net.Uri;
 import android.os.*;
 import android.webkit.*;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 import androidx.media3.common.*;
 import androidx.media3.session.MediaController;
@@ -19,6 +20,7 @@ public final class LibraryActivity extends Activity {
     static final String ORIGIN="https://saga.invalid";
     static final ExecutorService io=Executors.newSingleThreadExecutor();
     WebView web;
+    FrameLayout frame;
     Yggdrasil db;
     ValueCallback<Uri[]> picks;
     String kind;
@@ -31,12 +33,17 @@ public final class LibraryActivity extends Activity {
         db=new Yggdrasil(getApplicationContext());
         web=new WebView(this);
         web.setBackgroundColor(0xff111513);
-        web.setOnApplyWindowInsetsListener((v,i)->{
+        // WebView ignores its own padding, so the bars and the keyboard are kept clear by a frame around it.
+        frame=new FrameLayout(this);
+        frame.setBackgroundColor(0xff111513);
+        frame.addView(web,new FrameLayout.LayoutParams(-1,-1));
+        frame.setOnApplyWindowInsetsListener((v,i)->{
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
                 i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
-            return i;
+            return i.consumeSystemWindowInsets();
         });
-        setContentView(web);
+        setContentView(frame);
+        paintBars(0xff111513);
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setAllowFileAccess(false);
@@ -95,9 +102,15 @@ public final class LibraryActivity extends Activity {
             if(partial)headers.put("Content-Range","bytes "+start+"-"+end+"/"+size);
             return new WebResourceResponse(image?"image/jpeg":db.mime(id),null,partial?206:200,partial?"Partial Content":"OK",headers,stream);
         }
-        if(!path.matches("[A-Za-z0-9_-]+[.](html|js|css|svg)"))throw new IOException();
-        String mime=path.endsWith(".js")?"application/javascript":path.endsWith(".css")?"text/css":path.endsWith(".svg")?"image/svg+xml":"text/html";
-        return new WebResourceResponse(mime,"UTF-8",getAssets().open(path));
+        if(!path.matches("[A-Za-z0-9_-]+[.](html|js|css|svg|woff2)"))throw new IOException();
+        String mime=path.endsWith(".js")?"application/javascript":path.endsWith(".css")?"text/css":path.endsWith(".svg")?"image/svg+xml":path.endsWith(".woff2")?"font/woff2":"text/html";
+        return new WebResourceResponse(mime,path.endsWith(".woff2")?null:"UTF-8",getAssets().open(path));
+    }
+
+    /** All Saga themes are dark, so the system icons stay light. */
+    private void paintBars(int color){
+        frame.setBackgroundColor(color);web.setBackgroundColor(color);
+        getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
     }
 
     private void js(String script){
@@ -152,6 +165,10 @@ public final class LibraryActivity extends Activity {
             try(FileOutputStream file=new FileOutputStream(db.file(id+".jpg"))){
                 file.write(android.util.Base64.decode(data,0));return true;
             }catch(Exception e){return false;}
+        }
+        @JavascriptInterface public void bars(String color){
+            if(color==null||!color.matches("#[0-9a-fA-F]{6}"))return;
+            runOnUiThread(()->{if(!isDestroyed())paintBars(android.graphics.Color.parseColor(color));});
         }
         @JavascriptInterface public void quit(){runOnUiThread(()->moveTaskToBack(true));}
         @JavascriptInterface public void handoff(String queue,int index,long position){
