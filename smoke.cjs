@@ -107,6 +107,48 @@ const path=require('path'),fs=require('fs'),assert=require('node:assert/strict')
  await page.waitForFunction(()=>desk.playing===false);
  await page.tap('#desktopRemote [data-step="5"]');
  await page.waitForFunction(()=>desk.volume===55);
+ // Music sync: refused by an older desktop, then choose, run and stop.
+ await page.evaluate(()=>{
+   window.syncNow={phase:'idle'};
+   window.syncCalls=[];
+   Vault.syncState=()=>JSON.stringify(syncNow);
+   Vault.syncScan=(a,c)=>{syncCalls.push(['scan',a,c]);syncNow={phase:'scanning',done:500};setTimeout(()=>syncNow={phase:'ready'},50)};
+   Vault.syncSummary=()=>JSON.stringify({songs:1240,playlists:[{id:'p1',name:'Road trip',songs:34,bytes:9e8}],albums:[{id:'a1',name:'Folkesange',by:'Myrkur',songs:12,bytes:3.1e8},{id:'a2',name:'In Rainbows',by:'Radiohead',songs:10,bytes:4.2e8},{id:'a3',name:'Mezzanine',by:'Massive Attack',songs:11,bytes:4.6e8}]});
+   Vault.syncEstimate=c=>{c=JSON.parse(c);const n=c.mode==='all'?1240:c.mode==='favorites'?86:c.albums.length*11+c.playlists.length*34;return JSON.stringify({songs:n,missing:n,bytes:n*3e7,free:2.4e10})};
+   Vault.syncStart=(a,c,choice)=>{syncCalls.push(['start',choice]);setTimeout(()=>syncNow={phase:'running',done:12,total:46,bytes:4.1e8,totalBytes:1.21e9,title:'Leaves of Yggdrasil'},200)};
+   Vault.syncStop=()=>{syncNow={phase:'done',reason:'stopped',added:12,updated:0,failed:0}};
+ });
+ await page.tap('#desktopRemote [data-act="sync"]');
+ assert.match(await page.innerText('#desktopRemote'),/has not allowed music sync/);
+ assert.equal(await page.evaluate(()=>syncCalls.length),0);
+ await page.tap('#desktopRemote [data-sync="back"]');
+ await page.evaluate(()=>{desk.sync=true;sent.length=0});
+ await page.waitForFunction(()=>sent.filter(c=>c==='status').length>1);
+ await page.tap('#desktopRemote [data-act="sync"]');
+ await page.waitForSelector('#desktopRemote [value="pick"]');
+ await page.tap('#desktopRemote [value="pick"]');
+ assert.equal(await page.isDisabled('#desktopRemote [data-sync="start"]'),true,'nothing chosen yet');
+ await page.tap('#desktopRemote [value="p1"]');
+ await page.fill('#desktopRemote [type="search"]','myrkur');
+ assert.equal(await page.locator('#desktopRemote .dr-row').count(),1);
+ await page.tap('#desktopRemote [value="a1"]');
+ await page.tap('#desktopRemote [data-sync="start"]');
+ await page.waitForFunction(()=>/12 of 46 songs/.test(document.querySelector('#desktopRemote').innerText));
+ const chosen=JSON.parse(await page.evaluate(()=>syncCalls.at(-1)[1]));
+ assert.deepEqual(chosen,{mode:'pick',playlists:['p1'],albums:['a1']});
+ await page.evaluate(()=>{DesktopRemote.close();DesktopRemote.open()});
+ assert.match(await page.innerText('#desktopRemote'),/Syncing music/,'a running sync must be shown again');
+ await page.tap('#desktopRemote [data-sync="stop"]');
+ await page.waitForFunction(()=>/12 songs added/.test(document.querySelector('#desktopRemote').innerText));
+ await page.tap('#desktopRemote [data-sync="back"]');
+ await page.waitForSelector('.dr-play');
+ // A synced library: album artist groups the album, each artist gets a page, playlists follow the desktop.
+ tracks.push({Type:'Audio',Id:'9'.repeat(64),Artist:'One, Two',Artists:['One','Two'],AlbumArtist:'One',Name:'Duet',Album:'Pair',Disc:2,RunTimeTicks:2100000000,Mime:'audio/flac'});
+ for(const ids of [['9'.repeat(64),'1'.repeat(64)],['9'.repeat(64)]]){
+   await page.evaluate(ids=>{Vault.syncedPlaylists=()=>JSON.stringify({stamp:ids.length,items:[{id:'jf-x',name:'From desktop',ids}]});return Ygg.synced()},ids);
+   assert.equal(await page.evaluate(async()=>(await api('/Playlists/jf-x/Items')).Items.length),ids.length);
+ }
+ assert.deepEqual(await page.evaluate(()=>{const s=songs.find(s=>s.Name==='Duet');return [s.Artists,s.AlbumArtist,s.ParentIndexNumber]}),[['One','Two'],'One',2]);
  await page.evaluate(()=>{desk={mode:'tv'}});
  await page.waitForSelector('#desktopRemote [data-cmd="retro"]');
  await page.evaluate(()=>Ygg.back());

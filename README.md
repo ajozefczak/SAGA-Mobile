@@ -26,6 +26,20 @@ Kolory, motywy i strony pochodzą z saga-player. Układ telefonu (dolne zakładk
 
 Na zaktualizowanym komputerze: Settings → Jellyfin → Mobile remote → Enable. Na telefonie: ikona komputera u góry, adres IP:port i kod z komputera. Pilot to osobny pełny ekran (desktop-remote.js). Okładkę pokazuje, gdy ten sam utwór jest w bibliotece telefonu, bo komputer jej nie przesyła. Telefon pamięta adres, a kod tylko do zamknięcia aplikacji. Dla telewizji na komputerze użyj zamiast tego desktopowego Saga TV → Remote. Na telefonie działa wyłącznie klient, bez serwera zdalnego sterowania. Sesja TV i odtwarzacz desktopowy korzystają z jednego odbiornika, uruchomienie nowej sesji zastępuje poprzednią. Włączaj tylko w zaufanej sieci Wi-Fi: lokalny HTTP nie szyfruje kodu, tytułu ani poleceń. Wyłącz odbiornik po zakończeniu.
 
+## Synchronizacja muzyki z komputera
+
+1. Na komputerze: Settings → Jellyfin → Mobile remote, zaznacz „Let the paired phone download music” i kliknij Enable.
+2. Na telefonie: ikona komputera, połącz się kodem i wybierz „Sync music” (albo „Sync from computer” na stronie Yggdrasil).
+3. Wybierz ulubione, konkretne playlisty i albumy albo całą bibliotekę, potem „Sync now”.
+
+Telefon pobiera oryginalne pliki z Jellyfina razem z okładkami, tagami i playlistami. Formaty, których telefon nie odtworzy (np. ALAC, WMA), Jellyfin zamienia na MP3 320 kb/s. Kolejna synchronizacja pobiera tylko nowe i zmienione pliki, a przerwana rusza od miejsca, w którym stanęła. Działa w tle, postęp widać w powiadomieniu.
+
+- Ulubione działają w obie strony: wygrywa strona, na której coś się zmieniło od ostatniej synchronizacji. To jedyna rzecz, którą telefon zapisuje w Jellyfinie.
+- Playlisty idą tylko z komputera na telefon. Zmiany w skopiowanej playliście nadpisze następna synchronizacja, playlisty utworzone na telefonie zostają nietknięte.
+- Synchronizacja nigdy nie usuwa utworów z telefonu, gdy znikną z komputera. Utwór usunięty z telefonu wróci, jeśli nadal należy do wybranej muzyki.
+- Adres i token Jellyfina nie opuszczają komputera, ale pliki i kod idą po sieci lokalnej bez szyfrowania. Używaj tylko w zaufanym Wi-Fi.
+- Komputer musi mieć wersję SAGI z tą funkcją.
+
 ## Budowanie
 
 JDK 17, Android SDK 35, Gradle 8.11.1. Uruchom gradle assembleRelease testReleaseUnitTest. Test widoków: Chrome i playwright-core, node smoke.cjs. Projekt używa AndroidX Media3, yt-dlp i FFmpeg przez [youtubedl-android](https://github.com/yausername/youtubedl-android). Wersja testowa, bez gwarancji zgodności wszystkich kodeków i zachowań desktopowych.

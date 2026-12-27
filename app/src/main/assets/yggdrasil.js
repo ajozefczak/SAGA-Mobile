@@ -18,24 +18,36 @@ const Ygg=(()=>{
    const data=await (await rawFetch('/catalog')).json();
    items.clear();artMap.clear();
    for(const t of data){
-    const artist=t.Artist||'Unknown artist',aid=key('ar',artist),album=key('al',artist+'|'+t.Album);
+    const artist=t.Artist||'Unknown artist',names=t.Artists?.length?t.Artists:[artist],owner=t.AlbumArtist||names[0];
+    const aid=key('ar',owner),album=key('al',owner+'|'+t.Album);
     const cover=t.Cover?t.Id:null;
-    const artists=[{Name:artist,Id:aid}];
-    const tags={Artists:[artist],ArtistItems:artists,AlbumArtists:artists,AlbumArtist:artist,ProductionYear:+t.Year||null,
+    const artists=names.map(Name=>({Name,Id:key('ar',Name)})),albumArtists=[{Name:owner,Id:aid}];
+    const tags={Artists:names,ArtistItems:artists,AlbumArtists:albumArtists,AlbumArtist:owner,ProductionYear:+t.Year||null,
      Genres:t.Genre?[t.Genre]:[],DateCreated:new Date(t.Added||0).toISOString()};
     if(t.Type==='Audio'){
-      if(!items.has(aid)||cover&&!artMap.has(aid))put({Type:'MusicArtist',Id:aid,Name:artist,...tags},cover);
-      if(!items.has(album))put({Type:'MusicAlbum',Id:album,Name:t.Album,...tags,ChildCount:0,RunTimeTicks:0},cover);
+      for(const a of [...albumArtists,...artists])if(!items.has(a.Id)||cover&&!artMap.has(a.Id))put({Type:'MusicArtist',Id:a.Id,Name:a.Name,...tags},cover);
+      if(!items.has(album))put({Type:'MusicAlbum',Id:album,Name:t.Album,...tags,Artists:[owner],ArtistItems:albumArtists,ChildCount:0,RunTimeTicks:0},cover);
       const record=items.get(album);
       if(cover&&!artMap.has(album))put(record,cover);
       record.ChildCount++;record.RunTimeTicks+=t.RunTimeTicks;
-      t.AlbumId=album;t.IndexNumber=parseInt(t.Track)||0;t.AlbumPrimaryImageTag=record.ImageTags?.Primary;
+      t.AlbumId=album;t.IndexNumber=parseInt(t.Track)||0;if(t.Disc)t.ParentIndexNumber=t.Disc;t.AlbumPrimaryImageTag=record.ImageTags?.Primary;
     }
     const stream={Type:t.Type==='Audio'?'Audio':'Video',Codec:t.Mime?.split('/')[1],BitRate:+t.Bitrate||null,SampleRate:+t.Rate||null};
     put({...t,...tags,MediaStreams:[stream],MediaSources:[{Id:t.Id,Container:stream.Codec,Bitrate:stream.BitRate,MediaStreams:[stream]}]},cover);
    }
    for(const l of lists)put(l,artMap.get(l.entries[0]?.id));
  }
+ // Playlists copied from Jellyfin replace their previous copy; playlists made on the phone stay untouched.
+ function mergePlaylists(){
+   let data;try{data=JSON.parse(window.Vault?.syncedPlaylists?.()||'null')}catch{}
+   if(!data||data.stamp===read('synced',0))return;
+   for(const p of data.items){
+     const next={Id:p.id,Name:p.name,Type:'Playlist',entries:p.ids.map(id=>({id,key:crypto.randomUUID()})),ChildCount:p.ids.length};
+     const at=lists.findIndex(l=>l.Id===p.id);if(at<0)lists.push(next);else lists[at]=next;
+   }
+   write('lists',lists);write('synced',data.stamp);
+ }
+ mergePlaylists();
  const ready=build();
  function page(rows,q){
     const start=+q.StartIndex||0;
@@ -132,10 +144,11 @@ const Ygg=(()=>{
  function renderVault(){
     currentList=[];$('#crumb').textContent='Yggdrasil';
     $('#main').innerHTML='<section class="vault"><small>SAGA  /  ON THIS DEVICE</small><h1>Yggdrasil</h1><p>Your private collection · '+songs.length+' songs · '+albums.length+' albums</p>'+
-      '<div class="chips"><button class="primary" data-pick-type="Audio">＋ Music</button><button class="chip" data-pick-type="MusicVideo">Music videos</button><button class="chip" data-pick-type="Video">Concerts</button></div><p id="ygStatus">Imported files stay on this device. Keep your originals.</p>'+
+      '<div class="chips"><button class="primary" data-pick-type="Audio">＋ Music</button><button class="chip" data-pick-type="MusicVideo">Music videos</button><button class="chip" data-pick-type="Video">Concerts</button><button class="chip" id="vaultSync">Sync from computer</button></div><p id="ygStatus">Imported files stay on this device. Keep your originals.</p>'+
       '<details><summary>Import from YouTube</summary><form id="ytLocal"><input type="url" required placeholder="https://youtu.be/…" aria-label="YouTube URL"><select aria-label="Type"><option value="Audio">Music</option><option value="MusicVideo">Music video</option><option value="Video">Concert</option></select><button class="chip">Import</button></form></details>'+
       '<h3>Manage files</h3><input id="vaultFilter" placeholder="Find a file"><div id="vaultFiles"></div></section>';
     document.querySelectorAll('[data-pick-type]').forEach(b=>b.onclick=()=>Vault.pick(b.dataset.pickType));
+    $('#vaultSync').onclick=()=>DesktopRemote.open('sync');
     $('#ytLocal').onsubmit=e=>{e.preventDefault();Vault.download(e.target.elements[0].value,e.target.elements[1].value)};
     const show=()=>$('#vaultFiles').innerHTML=[...items.values()].filter(t=>t.Mime!==undefined&&t.Name.toLowerCase().includes($('#vaultFilter').value.toLowerCase())).slice(0,100).map(t=>'<div class="version-row"><span>'+esc(t.Name)+'<small>'+esc(t.Artist)+' · '+t.Type+'</small></span><button data-drop-file="'+t.Id+'">Remove</button></div>').join('');
     $('#vaultFilter').oninput=show;show();
@@ -166,6 +179,7 @@ const Ygg=(()=>{
  async function reload(){
     await build();await loadLibrary();await SagaLive.refresh();toast('Yggdrasil · refreshed');
  }
+ async function synced(){mergePlaylists();await reload()}
  const progress=(n,total)=>{const label=$('#ygStatus');if(label)label.textContent='Importing '+n+' / '+total};
  document.addEventListener('DOMContentLoaded',()=>{
    $('#sagaMenu').onclick=()=>document.body.classList.toggle('drawer');
@@ -174,6 +188,6 @@ const Ygg=(()=>{
    $('#mobileRemote').onclick=()=>DesktopRemote.open();
    $('#now').addEventListener('click',()=>{if(current&&!player.classList.contains('expanded'))setPlayerExpanded(true)});
  });
- return {api,render:renderVault,open,back,sleep,wake,reload,progress};
+ return {api,render:renderVault,open,back,sleep,wake,reload,synced,progress};
 })();
 

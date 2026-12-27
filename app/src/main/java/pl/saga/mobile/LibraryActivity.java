@@ -24,6 +24,7 @@ public final class LibraryActivity extends Activity {
     WebView web;
     FrameLayout frame;
     Yggdrasil db;
+    private final Runnable librarySynced=()->js("window.Ygg?.synced()");
     ValueCallback<Uri[]> picks;
     String kind;
     MediaController controller;
@@ -49,7 +50,8 @@ public final class LibraryActivity extends Activity {
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        db=new Yggdrasil(getApplicationContext());
+        db=Yggdrasil.get(this);
+        Sync.changed=librarySynced;
         IntentFilter filter=new IntentFilter(Updater.ACTION);
         if(Build.VERSION.SDK_INT>=33)registerReceiver(installStatus,filter,Context.RECEIVER_NOT_EXPORTED);
         else registerUnprotected(filter);
@@ -194,6 +196,20 @@ public final class LibraryActivity extends Activity {
                 file.write(android.util.Base64.decode(data,0));return true;
             }catch(Exception e){return false;}
         }
+        @JavascriptInterface public void syncScan(String address,String code){Sync.scan(LibraryActivity.this,address,code);}
+        @JavascriptInterface public String syncState() throws JSONException {return Sync.state();}
+        @JavascriptInterface public String syncSummary() throws JSONException {return Sync.summary();}
+        @JavascriptInterface public String syncEstimate(String choice) throws JSONException {return Sync.estimate(LibraryActivity.this,choice);}
+        @JavascriptInterface public String syncedPlaylists() throws IOException {return db.playlists();}
+        @JavascriptInterface public void syncStop(){Sync.stop();}
+        @JavascriptInterface public void syncStart(String address,String code,String choice){
+            runOnUiThread(()->{
+                // Only the progress notification depends on this; the sync runs either way.
+                if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},3);
+                SyncService.start(LibraryActivity.this,address,code,choice);
+            });
+        }
         @JavascriptInterface public String version(){
             try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "";}
         }
@@ -289,7 +305,7 @@ public final class LibraryActivity extends Activity {
     @Override protected void onDestroy(){
         if(pending!=null)MediaController.releaseFuture(pending);
         unregisterReceiver(installStatus);
-        updates.shutdownNow();remote.shutdownNow();web.destroy();io.execute(db::close);
+        updates.shutdownNow();remote.shutdownNow();web.destroy();if(Sync.changed==librarySynced)Sync.changed=null;
         super.onDestroy();
     }
 }
