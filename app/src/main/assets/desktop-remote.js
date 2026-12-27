@@ -17,7 +17,7 @@ const DesktopRemote=(()=>{
   connected=false;mode='';artKey=null;clearTimeout(timer);opener.classList.remove('paired');
   SagaSync.leave();root.className='dr-pairing';
   root.innerHTML=shell(`<div class="dr-body"><h1>${goal==='sync'?'Sync your music':'Connect your computer'}</h1>
-   <p>In Saga on your computer open <b>Settings → Jellyfin → Mobile remote</b>, or <b>Saga TV → Remote</b>, then copy the address and code.</p>
+   <p>In Saga on your computer open <b>Settings → Jellyfin → Mobile remote</b>${goal==='sync'?', allow music downloads':', or <b>Saga TV → Remote</b>'}, then copy the address and code.</p>
    <form><label>Address<input name="address" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="192.168.1.20:51234"></label>
    <label>Pairing code<input name="code" required autocomplete="off" inputmode="numeric" maxlength="8" pattern="[0-9]{8}" placeholder="••••••••"></label>
    <p class="dr-status" data-r="status" role="status"></p>

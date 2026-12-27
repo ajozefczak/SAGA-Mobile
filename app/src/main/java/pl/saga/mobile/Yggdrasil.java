@@ -198,7 +198,7 @@ final class Yggdrasil extends SQLiteOpenHelper {
             try(Cursor c=db.rawQuery("SELECT id FROM tracks WHERE id=?",new String[]{id})){exists=c.moveToFirst();}
             if(!exists){
                 ContentValues row=new ContentValues();
-                row.put("id",id);row.put("kind","Audio");row.put("title",s.name);row.put("ms",ms>0?ms:s.ms);
+                row.put("id",id);row.put("kind","Audio");row.put("title",s.name);row.put("artist","");row.put("album","");row.put("ms",ms>0?ms:s.ms);
                 row.put("extras",data.put("Added",System.currentTimeMillis()).toString());
                 if(old!=null&&old.phone)row.put("favorite",1);
                 db.insertOrThrow("tracks",null,row);

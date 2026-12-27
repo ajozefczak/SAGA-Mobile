@@ -77,7 +77,7 @@ div.dr-tv svg{color:var(--green)}
 @media(prefers-reduced-motion:reduce){#desktopRemote button:active{transform:none}}
 
 /* Music sync */
-.dr-syncing .dr-display{width:min(34vw,16vh,140px)}
+.dr-syncing .dr-display{width:clamp(96px,min(34vw,16vh),140px)}
 .dr-syncing small{color:var(--muted);line-height:1.5}
 .dr-sync{display:flex;align-items:center;gap:14px;width:100%;margin-top:12px;padding:12px 16px;text-align:left;border:1px solid var(--line);border-radius:18px;background:color-mix(in srgb,var(--bg) 62%,transparent)}
 .dr-sync svg{flex:none;color:var(--green)}
