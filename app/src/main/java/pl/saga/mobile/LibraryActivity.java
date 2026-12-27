@@ -2,257 +2,211 @@ package pl.saga.mobile;
 
 import android.app.*;
 import android.content.*;
-import android.graphics.*;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.*;
-import android.text.*;
-import android.view.*;
-import android.widget.*;
+import android.webkit.*;
+import android.widget.Toast;
 import androidx.media3.common.*;
 import androidx.media3.session.MediaController;
 import androidx.media3.session.SessionToken;
 import com.google.common.util.concurrent.ListenableFuture;
+import java.io.*;
 import java.util.*;
 import java.util.concurrent.*;
-import pl.saga.mobile.Yggdrasil.Track;
+import org.json.*;
 
 public final class LibraryActivity extends Activity {
-    private static final ExecutorService io = Executors.newSingleThreadExecutor();
-    private static final int MINT=0xffc7ecac, INK=0xff101613, MUTED=0xffa4b3ad, WHITE=0xfff0f3ea;
-    private final Handler ui = new Handler(Looper.getMainLooper());
-    private Yggdrasil library;
-    private MediaController player;
-    private ListenableFuture<MediaController> pending;
-    private List<Track> all = new ArrayList<>(), shown = new ArrayList<>();
-    private boolean favorites;
-    private TextView status, playing, toggle, elapsed, filter, add, empty;
-    private EditText search;
-    private SeekBar seek;
-    private Rows rows;
-    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
-    private LinearLayout box(boolean vertical) {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(vertical ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
-        l.setGravity(Gravity.CENTER_VERTICAL);
-        return l;
-    }
-    private void expand(LinearLayout l, View v) {
-        boolean col = l.getOrientation()==LinearLayout.VERTICAL;
-        l.addView(v,new LinearLayout.LayoutParams(col?-1:0,col?0:-2,1));
-    }
-    private TextView label(String name, int size, int color) {
-        TextView t = new TextView(this);
-        t.setText(name); t.setTextSize(size); t.setTextColor(color);
-        t.setPadding(0,dp(4),0,dp(4));
-        t.setSingleLine(); t.setEllipsize(TextUtils.TruncateAt.END);
-        return t;
-    }
-    private TextView button(String title, String hint, Runnable action) {
-        TextView t=label(title,16,MINT);
-        t.setContentDescription(hint);
-        t.setGravity(Gravity.CENTER); t.setMinWidth(dp(48)); t.setMinHeight(dp(48));
-        t.setOnClickListener(v->action.run());
-        return t;
-    }
-    private void card(View v,int color) {
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(color); bg.setCornerRadius(dp(18)); v.setBackground(bg);
-        v.setPadding(dp(13),dp(6),dp(13),dp(6));
-    }
-    private String clock(long ms) {
-        return String.format(Locale.ROOT,"%d:%02d",ms/60000,ms/1000%60);
-    }
-    private void toast(String msg) { Toast.makeText(this,msg,Toast.LENGTH_SHORT).show(); }
+    static final String ORIGIN="https://saga.invalid";
+    static final ExecutorService io=Executors.newSingleThreadExecutor();
+    WebView web;
+    Yggdrasil db;
+    ValueCallback<Uri[]> picks;
+    String kind;
+    MediaController controller;
+    ListenableFuture<MediaController> pending;
+    boolean background;
 
-    @Override public void onCreate(Bundle state) {
+    @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        library = new Yggdrasil(getApplicationContext());
-        LinearLayout page=box(true);
-        page.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0xff223b33,INK,0xff0c100e}));
-        page.setOnApplyWindowInsetsListener((v,i)->{
-            v.setPadding(dp(18)+i.getSystemWindowInsetLeft(),dp(12)+i.getSystemWindowInsetTop(),
-                dp(18)+i.getSystemWindowInsetRight(),dp(12)+i.getSystemWindowInsetBottom());
+        db=new Yggdrasil(getApplicationContext());
+        web=new WebView(this);
+        web.setBackgroundColor(0xff111513);
+        web.setOnApplyWindowInsetsListener((v,i)->{
+            v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
+                i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
             return i;
         });
-        setContentView(page);
-        page.addView(label("ᛉ   S A G A     /     Y G G D R A S I L",12,MINT));
-        LinearLayout bar=box(false);
-        TextView heading=label("Biblioteka",32,WHITE);
-        heading.setTypeface(Typeface.SERIF);
-        expand(bar,heading);
-        add=button("＋ Import","Importuj muzykę",this::pick);
-        card(add,MINT); add.setTextColor(INK); bar.addView(add); page.addView(bar);
-        status=label("Wczytywanie…",13,MUTED); page.addView(status);
-        LinearLayout tools=box(false);
-        search=new EditText(this);
-        search.setSingleLine();search.setTextSize(15);search.setMinHeight(dp(48));
-        search.setHint("Utwór, wykonawca, album"); search.setHintTextColor(MUTED);
-        search.setTextColor(WHITE);card(search,0xff17251f);
-        expand(tools,search);
-        filter=button("♡","Tylko ulubione",()->{
-            favorites=!favorites; filter.setText(favorites?"♥":"♡"); refresh();
-        });
-        tools.addView(filter);page.addView(tools);
-        FrameLayout body=new FrameLayout(this);
-        ListView list=new ListView(this);list.setDividerHeight(0);
-        rows=new Rows();list.setAdapter(rows);body.addView(list);
-        empty=label("",16,MUTED);empty.setSingleLine(false);empty.setGravity(Gravity.CENTER);
-        body.addView(empty);list.setEmptyView(empty);expand(page,body);
-        list.setOnItemClickListener((parent,v,pos,id)->play(pos));
-        list.setOnItemLongClickListener((parent,v,pos,id)->{confirmRemoval(shown.get(pos));return true;});
-        search.addTextChangedListener(new TextWatcher(){
-            public void afterTextChanged(Editable e){refresh();}
-            public void beforeTextChanged(CharSequence s,int a,int b,int c){}
-            public void onTextChanged(CharSequence s,int a,int b,int c){}
-        });
-
-        LinearLayout dock=box(true),controls=box(false);card(dock,0xff1e3028);
-        playing=label("Wybierz utwór",16,WHITE);dock.addView(playing);
-        seek=new SeekBar(this);seek.setMax(1000);
-        seek.setProgressTintList(android.content.res.ColorStateList.valueOf(MINT));
-        seek.setThumbTintList(android.content.res.ColorStateList.valueOf(MINT));
-        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-            public void onProgressChanged(SeekBar s,int progress,boolean user){
-                if(user&&player!=null&&player.getDuration()>0)player.seekTo(player.getDuration()*progress/1000);
-            }
-            public void onStartTrackingTouch(SeekBar s){}
-            public void onStopTrackingTouch(SeekBar s){}
-        });
-        dock.addView(seek);
-        elapsed=label("0:00",12,MUTED);expand(controls,elapsed);
-        controls.addView(button("❮","Poprzedni",()->{if(player!=null)player.seekToPrevious();}));
-        toggle=button("▶","Odtwórz lub wstrzymaj",()->{
-            if(player==null)return;
-            if(player.getCurrentMediaItem()==null){if(!shown.isEmpty())play(0);return;}
-            if(player.isPlaying())player.pause();
-            else{
-                if(player.getPlaybackState()==Player.STATE_ENDED)player.seekToDefaultPosition(0);
-                if(player.getPlaybackState()==Player.STATE_IDLE)player.prepare();
-                player.play();
+        setContentView(web);
+        WebSettings settings=web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setDomStorageEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        web.addJavascriptInterface(new Bridge(),"Vault");
+        web.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){ return true; }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest req){
+                try {return resource(req);}
+                catch(Exception e){return new WebResourceResponse("text/plain","utf-8",404,"Not found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
             }
         });
-        card(toggle,MINT);toggle.setTextColor(INK);controls.addView(toggle);
-        controls.addView(button("❯","Następny",()->{if(player!=null)player.seekToNextMediaItem();}));
-        dock.addView(controls);page.addView(dock);
-        reload();
+        web.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> cb,FileChooserParams params){
+                if(picks!=null)picks.onReceiveValue(null);
+                picks=cb;
+                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
+                    .putExtra(Intent.EXTRA_LOCAL_ONLY,true).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE);
+                startActivityForResult(i,2);return true;
+            }
+        });
+        pending=new MediaController.Builder(this,new SessionToken(this,new ComponentName(this,Playback.class))).buildAsync();
+        pending.addListener(()->{
+            try{controller=pending.get();}catch(Exception ignored){}
+        },this::runOnUiThread);
+        web.loadUrl(ORIGIN+"/index.html");
     }
 
-    private final Runnable tick=new Runnable(){
-        public void run(){
-            if(player==null)return;
-            CharSequence title=player.getMediaMetadata().title;
-            playing.setText(title==null?"Wybierz utwór":title);
-            toggle.setText(player.isPlaying()?"Ⅱ":"▶");
-            long pos=player.getCurrentPosition(),ms=player.getDuration();
-            elapsed.setText(clock(pos)+(ms>0?" / "+clock(ms):""));
-            seek.setEnabled(ms>0);
-            if(!seek.isPressed())seek.setProgress(ms>0?(int)(pos*1000/ms):0);
-            ui.postDelayed(this,450);
+    private WebResourceResponse resource(WebResourceRequest req) throws Exception {
+        Uri uri=req.getUrl();
+        if(!"saga.invalid".equals(uri.getHost())||!"https".equals(uri.getScheme()))throw new IOException();
+        String path=uri.getPath().substring(1);
+        if(path.equals("catalog"))return new WebResourceResponse("application/json","UTF-8",
+            new ByteArrayInputStream(db.catalog().getBytes("UTF-8")));
+        if(path.matches("(Audio|Videos)/[a-f0-9]{64}/.*")||path.matches("Items/[a-zA-Z0-9-]{1,90}/Images/.*")){
+            String id=path.split("/")[1];
+            boolean image=path.startsWith("Items/");
+            File file=db.file(id+(image?".jpg":""));
+            FileInputStream stream=new FileInputStream(file);
+            long size=file.length(),start=0,end=size-1;
+            String range=req.getRequestHeaders().get("Range");
+            if(range==null)range=req.getRequestHeaders().get("range");
+            boolean partial=range!=null&&range.matches("bytes=[0-9]+-[0-9]*");
+            if(partial){
+                String[] spans=range.substring(6).split("-");
+                start=Long.parseLong(spans[0]);
+                if(spans.length>1)end=Math.min(end,Long.parseLong(spans[1]));
+                if(start>end){stream.close();throw new IOException();}
+                stream.getChannel().position(start);
+            }
+            Map<String,String> headers=new HashMap<>();
+            headers.put("Accept-Ranges","bytes");
+            headers.put("Content-Length",Long.toString(end-start+1));
+            if(partial)headers.put("Content-Range","bytes "+start+"-"+end+"/"+size);
+            return new WebResourceResponse(image?"image/jpeg":db.mime(id),null,partial?206:200,partial?"Partial Content":"OK",headers,stream);
         }
-    };
-    @Override protected void onStart(){
-        super.onStart();
-        SessionToken token=new SessionToken(this,new ComponentName(this,Playback.class));
-        ListenableFuture<MediaController> future=new MediaController.Builder(this,token).buildAsync();
-        pending=future;
-        future.addListener(()->{
-            if(pending!=future)return;
-            try{
-                player=future.get();
-                player.addListener(new Player.Listener(){
-                    @Override public void onPlayerError(PlaybackException e){
-                        toast("Nie można odtworzyć pliku. Sprawdź format.");
+        if(!path.matches("[A-Za-z0-9_-]+[.](html|js|css|svg)"))throw new IOException();
+        String mime=path.endsWith(".js")?"application/javascript":path.endsWith(".css")?"text/css":path.endsWith(".svg")?"image/svg+xml":"text/html";
+        return new WebResourceResponse(mime,"UTF-8",getAssets().open(path));
+    }
+
+    private void js(String script){
+        runOnUiThread(()->{if(!isDestroyed())web.evaluateJavascript(script,null);});
+    }
+    void notice(String text){
+        runOnUiThread(()->Toast.makeText(this,text,Toast.LENGTH_LONG).show());
+    }
+    private final class Bridge {
+        @JavascriptInterface public void pick(String type){
+            if(!Arrays.asList("Audio","MusicVideo","Video").contains(type))return;
+            runOnUiThread(()->{
+                kind=type;
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .setType(type.equals("Audio")?"audio/*":"video/*")
+                    .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),1);
+            });
+        }
+        @JavascriptInterface public void download(String url,String type){
+            if(!Arrays.asList("Audio","MusicVideo","Video").contains(type))return;
+            runOnUiThread(()->new AlertDialog.Builder(LibraryActivity.this).setTitle("Import · Yggdrasil")
+                .setMessage(url+"\n"+type).setNegativeButton("Anuluj",null)
+                .setPositiveButton("Importuj",(d,w)->{
+                    notice("Importowanie…");
+                    io.execute(()->{
+                        try{
+                            boolean added=Online.get(LibraryActivity.this,db,url,type);
+                            notice(added?"Dodano do Yggdrasil":"Plik już istnieje");
+                            js("Ygg.reload()");
+                        }catch(Exception e){notice("Nie udało się zaimportować. Sprawdź adres i połączenie.");}
+                    });
+                }).show());
+        }
+        @JavascriptInterface public void remove(String id){
+            if(!id.matches("[0-9a-f]{64}"))return;
+            runOnUiThread(()->new AlertDialog.Builder(LibraryActivity.this).setTitle("Usunąć kopię z Yggdrasil?")
+                .setMessage("Oryginał pozostanie na miejscu.").setNegativeButton("Anuluj",null)
+                .setPositiveButton("Usuń",(d,w)->io.execute(()->{db.remove(id);js("location.reload()");})).show());
+        }
+        @JavascriptInterface public void fav(String id){db.favorite(id);}
+        @JavascriptInterface public boolean cover(String id,String data){
+            if(!id.matches("[a-zA-Z0-9-]{1,90}")||data.length()>7500000)return false;
+            try(FileOutputStream file=new FileOutputStream(db.file(id+".jpg"))){
+                file.write(android.util.Base64.decode(data,0));return true;
+            }catch(Exception e){return false;}
+        }
+        @JavascriptInterface public void quit(){runOnUiThread(()->moveTaskToBack(true));}
+        @JavascriptInterface public void handoff(String queue,int index,long position){
+            runOnUiThread(()->{
+                if(!background||controller==null)return;
+                try{
+                    JSONArray list=new JSONArray(queue);
+                    List<MediaItem> items=new ArrayList<>();
+                    for(int i=0;i<list.length();i++){
+                        JSONObject t=list.getJSONObject(i);
+                        String id=t.getString("Id");
+                        if(!id.matches("[a-f0-9]{64}"))return;
+                        items.add(new MediaItem.Builder().setMediaId(id).setUri(Uri.fromFile(db.file(id)))
+                            .setMediaMetadata(new MediaMetadata.Builder().setTitle(t.optString("Name")).setArtist(t.optString("Artist")).build()).build());
                     }
-                });
-                tick.run();
-            }catch(Exception e){toast("Nie udało się uruchomić odtwarzacza");}
-        },ui::post);
+                    controller.setMediaItems(items,index,position);
+                    controller.prepare();controller.play();
+                }catch(Exception e){notice("Błąd odtwarzania w tle");}
+            });
+        }
     }
-    @Override protected void onStop(){
-        ui.removeCallbacks(tick);
-        player=null;
-        if(pending!=null)MediaController.releaseFuture(pending);
-        pending=null;
-        super.onStop();
-    }
-    @Override protected void onDestroy(){
-        io.execute(library::close); super.onDestroy();
-    }
-    private void play(int position){
-        if(player==null){toast("Odtwarzacz jeszcze się uruchamia");return;}
-        List<MediaItem> queue=new ArrayList<>();
-        for(Track t:shown)queue.add(t.item);
-        player.setMediaItems(queue,position,0);player.prepare();player.play();
-    }
-    private void pick(){
-        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*")
-            .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)
-            .putExtra(Intent.EXTRA_LOCAL_ONLY,true),1);
-    }
+
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if(request!=1||result!=RESULT_OK||data==null)return;
+        if(request==2&&picks!=null){
+            picks.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));picks=null;return;
+        }
+        if(request!=1||result!=RESULT_OK||data==null||kind==null)return;
         Set<Uri> uris=new LinkedHashSet<>();
         if(data.getData()!=null)uris.add(data.getData());
         ClipData clips=data.getClipData();
         if(clips!=null)for(int i=0;i<clips.getItemCount();i++)uris.add(clips.getItemAt(i).getUri());
-        add.setEnabled(false);
+        String type=kind;
         io.execute(()->{
             int ok=0,duplicate=0,bad=0;
             for(Uri uri:uris){
-                int n=ok+duplicate+bad+1;
-                ui.post(()->add.setText(n+" / "+uris.size()));
-                try{if(library.add(uri))ok++;else duplicate++;}
-                catch(Exception e){bad++;}
+                if(!"content".equals(uri.getScheme())){bad++;continue;}
+                js("Ygg.progress("+(ok+duplicate+bad+1)+","+uris.size()+")");
+                try{if(db.add(uri,type))ok++;else duplicate++;}catch(Exception e){bad++;}
             }
-            String msg="Dodano: "+ok+" · Duplikaty: "+duplicate+" · Błędy: "+bad;
-            ui.post(()->{
-                if(isDestroyed())return;
-                add.setText("＋ Import"); add.setEnabled(true);toast(msg);reload();
-            });
+            notice("Dodano: "+ok+" · Duplikaty: "+duplicate+" · Błędy: "+bad);
+            js("Ygg.reload()");
         });
     }
 
-    private void confirmRemoval(Track t){
-        new AlertDialog.Builder(this).setTitle("Usunąć z Yggdrasil?").setMessage(t.title+"\nOryginalny plik pozostanie na telefonie.")
-            .setNegativeButton("Anuluj",null).setPositiveButton("Usuń",(d,w)->{
-                if(player!=null)for(int i=player.getMediaItemCount()-1;i>=0;i--)
-                    if(player.getMediaItemAt(i).mediaId.equals(t.item.mediaId))player.removeMediaItem(i);
-                io.execute(()->library.remove(t.item.mediaId));reload();
-            }).show();
+    @Override public void onBackPressed(){js("Ygg.back()");}
+    @Override protected void onPause(){
+        background=true;
+        if(controller!=null)js("Ygg.sleep()");
+        super.onPause();
     }
-    private void reload(){
-        io.execute(()->{
-            List<Track> data=library.tracks();
-            ui.post(()->{if(!isDestroyed()){all=data;refresh();}});
-        });
-    }
-    private void refresh(){
-        String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);
-        shown.clear();
-        for(Track t:all)if((!favorites||t.favorite)&&
-            (t.title+" "+t.artist+" "+t.album).toLowerCase(Locale.ROOT).contains(q))shown.add(t);
-        status.setText((favorites?"Ulubione":"Offline")+"  ·  "+shown.size()+" / "+all.size());
-        empty.setText(all.isEmpty()?"Twoja muzyka, tylko na telefonie.\n\nWybierz ＋ Import, by dodać nagrania.\nOryginały pozostaną na miejscu.":"Brak pasujących utworów");
-        rows.notifyDataSetChanged();
-    }
-    final class Rows extends BaseAdapter {
-        public int getCount(){return shown.size();}
-        public Track getItem(int i){return shown.get(i);}
-        public long getItemId(int i){return i;}
-        public View getView(int i,View old,ViewGroup parent){
-            Track t=getItem(i);
-            LinearLayout row=box(false),text=box(true);
-            row.setPadding(0,dp(9),0,dp(9));
-            text.addView(label(t.title,16,WHITE));
-            text.addView(label(t.artist+"  ·  "+t.album,13,MUTED));
-            expand(row,text);row.addView(label(clock(t.ms),12,MUTED));
-            row.addView(button(t.favorite?"♥":"♡","Ulubione: "+t.title,()->{
-                io.execute(()->library.favorite(t.item.mediaId));reload();
-            }));
-            return row;
+    @Override protected void onResume(){
+        super.onResume();background=false;
+        if(controller!=null&&controller.getCurrentMediaItem()!=null){
+            String id=controller.getCurrentMediaItem().mediaId;
+            boolean playing=controller.getPlayWhenReady()&&controller.getPlaybackState()!=Player.STATE_ENDED;
+            long time=controller.getCurrentPosition();
+            controller.pause();controller.clearMediaItems();
+            js("Ygg.wake("+JSONObject.quote(id)+","+time+","+playing+")");
         }
+    }
+    @Override protected void onDestroy(){
+        if(pending!=null)MediaController.releaseFuture(pending);
+        web.destroy();io.execute(db::close);
+        super.onDestroy();
     }
 }
