@@ -7,7 +7,6 @@ permissions:
   contents: read
 jobs:
   apk:
-    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message != 'Initialize Android build configuration'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
