@@ -85,7 +85,7 @@ dialog:has(.gig-editor){width:min(90vw,850px);max-height:94vh;overflow:auto}
 .tv-screen .tv-next .art{width:78px;height:48px;display:inline-block;vertical-align:middle;object-fit:cover;margin-right:10px}
 .air-news:not(:empty){position:absolute;bottom:8%;white-space:nowrap;pointer-events:none;color:white;text-shadow:0 1px 5px black;animation:aircrawl 65s linear infinite}
 @keyframes aircrawl{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}
-.air-pair{position:absolute;right:5%;top:24%;background:#151919ef;color:white;border-radius:14px;padding:20px;max-width:360px;z-index:7}
+
 .tv-screen.retro .tv-stage{width:min(100%,133.33vh);height:min(75vw,100%);margin:auto;filter:sepia(.25) contrast(1.15)}
 .tv-screen.retro .tv-stage:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(#0003 0 1px,transparent 1px 4px);pointer-events:none;box-shadow:inset 0 0 85px #000a}
 .tv-screen[data-effect=Fade] .tv-info{animation:none}
@@ -93,7 +93,7 @@ dialog:has(.gig-editor){width:min(90vw,850px);max-height:94vh;overflow:auto}
 .tv-screen[data-effect=Still] .tv-info{transition:none;animation:none}
 .tv-screen[open]{z-index:50}
 .tv-screen.air-floating{height:1px;width:1px;opacity:0;pointer-events:none}
-@media(max-width:600px){.gig-fields{grid-template-columns:1fr}.tv-screen .tv-tools button{padding:5px}.air-pair{top:40%}}
+@media(max-width:600px){.gig-fields{grid-template-columns:1fr}.tv-screen .tv-tools button{padding:5px}}
 @media(prefers-reduced-motion:reduce){.air-news:not(:empty){animation:none;text-overflow:ellipsis;max-width:96%;overflow:hidden}}
 
 .air-ident{display:flex;align-items:center;justify-content:center;gap:18px;position:absolute;inset:0;background:#080b0eee;color:var(--air);font:800 clamp(24px,5vw,72px) Manrope,sans-serif;pointer-events:none;animation:air-ident 1.6s ease both}

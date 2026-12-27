@@ -106,31 +106,3 @@ async function sagaPhoto(file,size=900){
  return canvas.toDataURL('image/webp',.82);
 }
 
-function airRemote(host,send){
-  const token=document.querySelector('meta[name="saga-token"]')?.content;
-  let id,done=false,timer;
-  const call=action=>fetch('/api/tv-remote',{method:'POST',headers:{'X-Saga-Token':token,'Content-Type':'application/json'},body:JSON.stringify({action,id})}).then(r=>r.json());
-  function stop(){done=true;clearTimeout(timer);if(id)call('stop').catch(()=>{})}
-  async function poll(){
-    try{
-      const data=await call('poll');
-      if(done)return;
-      if(data.error)throw Error(data.error);
-      if(data.cmd){host.textContent='Phone connected · close Remote to disconnect';send(data.cmd)}
-      timer=setTimeout(poll,500);
-    }catch{if(!done)host.textContent='Remote disconnected. Close and reopen to pair.';stop()}
-  }
-  host.innerHTML='<p>Use only on trusted Wi-Fi. Commands travel over local HTTP. Close Remote to disconnect.</p><button class="chip">Enable phone remote</button>';
-  host.querySelector('button').onclick=async()=>{
-    host.textContent='Connecting…';
-    try{
-      if(!token)throw Error('Requires the Saga desktop or local server.');
-      const data=await call('start');id=data.id;
-      if(done)return stop();
-      if(!id)throw Error(data.error||'Unavailable');
-      host.textContent=data.url+' · Pairing code: '+data.code;
-      poll();
-    }catch(e){if(!done)host.textContent=e.message}
-  };
-  return stop;
-}

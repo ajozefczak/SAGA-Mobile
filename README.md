@@ -1,21 +1,21 @@
-# SAGA Mobile · Yggdrasil
+# SAGA Mobile 0.2 · Yggdrasil
 
-Android 8+ · lokalny odtwarzacz muzyczny · wersja testowa 0.1.0
+Mobilna wersja Sagi oparta na widokach [saga-player](https://github.com/ajozefczak/saga-player/tree/f407b0dddfb16d3ae4bae99570e8da907a0a2ddf). Android 8+ z aktualnym Android System WebView. Do korzystania z lokalnej kolekcji nie jest potrzebny Jellyfin ani konto.
 
-## Instalacja
-W [Actions](https://github.com/ajozefczak/SAGA-Mobile/actions/workflows/android.yml) otwórz ostatni udany przebieg **SAGA Mobile APK**. W sekcji **Artifacts** pobierz **SAGA-Mobile**, rozpakuj ZIP i otwórz **SAGA-Mobile.apk** na telefonie.
+## Pierwsze uruchomienie
 
-To kompilacja debug. Kolejne kompilacje na różnych maszynach mogą mieć inne klucze podpisu. Przed odinstalowaniem zachowaj oryginalne nagrania: odinstalowanie lub wyczyszczenie danych usuwa lokalną bibliotekę, w tym ulubione.
+Z ostatniego zielonego przebiegu [Actions](https://github.com/ajozefczak/SAGA-Mobile/actions/workflows/android.yml) pobierz archiwum SAGA-Mobile i otwórz znajdujący się w nim APK. Pakiet testowy pl.saga.mobile.yggdrasil można zainstalować obok 0.1. Każda instalacja ma własną bibliotekę. Zachowaj oryginały: usunięcie aplikacji usuwa bibliotekę, a kolejne kompilacje debug mogą mieć inne klucze podpisu.
 
-## Obsługa
-- **＋ Import** — zaznacz jeden lub wiele lokalnych plików audio. Zostaw aplikację otwartą do zakończenia kopiowania.
-- Wpisz tytuł, wykonawcę albo album. Dotknij nagrania, aby utworzyć kolejkę z widocznych wyników.
-- Serce przy utworze zapisuje go w ulubionych. Serce obok wyszukiwarki filtruje listę.
-- Przytrzymaj pozycję, aby usunąć kopię z biblioteki. Oryginał pozostaje na miejscu.
-- Sterowanie w tle korzysta z Android Media3. Obsługa formatów zależy od dekoderów urządzenia.
+- ☰ → Yggdrasil: importuj nagrania jako Music, Music videos albo Concerts. Poczekaj na podsumowanie przed zamknięciem aplikacji. Kopie i metadane zapisują się w prywatnym katalogu oraz SQLite. Identyczne pliki wykrywane są przez SHA-256.
+- Import from YouTube: pojedynczy adres HTTPS, z potwierdzeniem na telefonie. Wymaga sieci. Obsługa serwisu zależy od yt-dlp i dostępności materiału. Brak importu całych playlist i aktualizacji narzędzi z poziomu aplikacji.
+- Menu obejmuje Sanctuary, kolekcje, relacje, playlisty, wyszukiwanie, Listening Room, Canvas, koncerty i Saga TV. Dotknij tytułu w dolnym pasku, by otworzyć duży odtwarzacz. Część funkcji edycji wymaga aktualnego WebView.
+- Odtwarzanie muzyki na pierwszym planie korzysta z WebView, w tle z Media3. Efekty Web Audio, wideo i wizualizacje nie przechodzą do natywnego odtwarzacza. Pliki wideo warto importować przez Yggdrasil, a nie tymczasowy selektor wideo.
+- Playlisty, poprawki tagów, teksty, ustawienia i historia są lokalne w pamięci WebView. Brak transkodowania serwerowego, synchronizacji z innymi telefonami i obsługi wielu kont.
 
-## Prywatność
-Bez Jellyfina, logowania i uprawnienia INTERNET w manifeście aplikacji. Yggdrasil.db (SQLite) zawiera tytuły, wykonawców, albumy, długości, ulubione i identyfikatory SHA-256. Pliki trafiają do prywatnego katalogu noBackupFilesDir/Yggdrasil. To izolacja aplikacji Androida, bez osobnego hasła. Import wymaga dodatkowego miejsca na kopię. Do repozytorium i APK nie trafiają pliki użytkownika.
+## Pilot
+
+Na zaktualizowanym komputerze: Settings → Jellyfin → Mobile remote → Enable. Na telefonie: Remote, adres IP:port i kod z komputera. Dla telewizji na komputerze użyj zamiast tego desktopowego Saga TV → Remote. Na telefonie działa wyłącznie klient, bez serwera zdalnego sterowania. Sesja TV i odtwarzacz desktopowy korzystają z jednego odbiornika, uruchomienie nowej sesji zastępuje poprzednią. Włączaj tylko w zaufanej sieci Wi-Fi: lokalny HTTP nie szyfruje kodu, tytułu ani poleceń. Wyłącz odbiornik po zakończeniu.
 
 ## Budowanie
-JDK 17, Android SDK 35, Gradle 8.11.1. W katalogu głównym uruchom `gradle assembleDebug testDebugUnitTest`. Wynik: `app/build/outputs/apk/debug/app-debug.apk`. Workflow sprawdza również podpis APK.
+
+JDK 17, Android SDK 35, Gradle 8.11.1. Uruchom gradle assembleDebug testDebugUnitTest. Test widoków: Chrome i playwright-core, node smoke.cjs. Projekt używa AndroidX Media3, yt-dlp i FFmpeg przez [youtubedl-android](https://github.com/yausername/youtubedl-android). Wersja testowa, bez gwarancji zgodności wszystkich kodeków i zachowań desktopowych.

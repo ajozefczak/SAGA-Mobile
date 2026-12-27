@@ -415,7 +415,7 @@ const Saga26=(()=>{
     let position=0,cleanup=()=>{},volume=audio.volume,failures=0;
     function finish(){
       if(live!==screen)return;
-      clearTimeout(digitTimer);clearTimeout(boundary);stopRemote();cleanup();live=null;screen.remove();
+      clearTimeout(digitTimer);clearTimeout(boundary);cleanup();live=null;screen.remove();
       if(session===auth&&wasPlaying&&current===previousSong&&previous===mediaForControls()&&previous.paused)previous.play().catch(()=>{});
       if(view==='videos'&&session===auth&&!$('#search').value.trim())renderVideos();
     }
@@ -445,7 +445,7 @@ const Saga26=(()=>{
         e.preventDefault();const m=stage.querySelector('.tv-media');if(m)m.paused?m.play().catch(()=>{}):m.pause();
       }
     };
-    let airIndex=air?.lineup.indexOf(air.station),slots=[],offset=0,onAir=!!air,digits='',digitTimer,stopRemote=()=>{},boundary;
+    let airIndex=air?.lineup.indexOf(air.station),slots=[],offset=0,onAir=!!air,digits='',digitTimer,boundary;
     const tools=screen.querySelector('.tv-tools');
     function surf(direction){
       for(let j=0;j<air.lineup.length;j++){
@@ -490,15 +490,11 @@ const Saga26=(()=>{
     }
     if(air){
       air.news=[...songs].sort((a,b)=>String(b.DateCreated||'').localeCompare(String(a.DateCreated||''))).slice(0,8).map(x=>C.artist(x)+' — '+x.Name).join('   •   ');
-      tools.insertAdjacentHTML('beforeend','<button data-cmd="start">From start</button><button data-cmd="live">Live</button><button data-cmd="retro">Retro</button><button data-cmd="pip">PiP</button><button data-cmd="remote">Remote</button><output></output>');
-      screen.querySelector('.tv-frame').insertAdjacentHTML('beforeend','<div class="air-news"></div><div class="air-pair" hidden></div>');
-      const pair=screen.querySelector('.air-pair');
+      tools.insertAdjacentHTML('beforeend','<button data-cmd="start">From start</button><button data-cmd="live">Live</button><button data-cmd="retro">Retro</button><button data-cmd="pip">PiP</button><output></output>');
+      screen.querySelector('.tv-frame').insertAdjacentHTML('beforeend','<div class="air-news"></div>');
       tools.onclick=e=>{
         const cmd=e.target.closest('button')?.dataset.cmd;
-        if(cmd==='remote'){
-          if(pair.hidden){pair.hidden=false;stopRemote=airRemote(pair,command)}
-          else{pair.hidden=true;stopRemote()}
-        }else if(cmd)command(cmd);
+        if(cmd)command(cmd);
       };
       screen.addEventListener('keydown',e=>{
         if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();surf(e.key==='ArrowUp'?1:-1)}

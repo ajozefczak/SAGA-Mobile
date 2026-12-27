@@ -193,7 +193,8 @@ function phoneRemote(){
  window.pairResult=(n,raw)=>{
    if(n!==seq||!form.isConnected||!dialog.open)return;
    if(raw===null){status.textContent='Connection failed. Check address and code.';form.hidden=false;controls.hidden=true;return}
-   const data=JSON.parse(raw||'{}');
+   if(!raw){timer=setTimeout(()=>send('status'),300);return}
+   const data=JSON.parse(raw);
    form.hidden=true;controls.hidden=false;status.textContent='Connected';
    $('#pcMusic').hidden=data.mode==='tv';$('#pcTv').hidden=data.mode!=='tv';
    $('#pcTitle').textContent=data.mode==='tv'?'Saga TV':[data.title,data.artist].filter(Boolean).join(' · ');

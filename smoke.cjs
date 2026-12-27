@@ -1,6 +1,10 @@
 const {chromium}=require('playwright-core');
 const path=require('path'),fs=require('fs'),assert=require('node:assert/strict');
 (async()=>{
+ for(const file of ['air.js','saga26.js','live.css']){
+   assert.doesNotMatch(fs.readFileSync('app/src/main/assets/'+file,'utf8'),/airRemote|air-pair|data-cmd="remote"|tv-remote/);
+ }
+ assert.equal(fs.existsSync('app/src/main/java/pl/saga/mobile/TvHost.java'),false);
  const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
  try{
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
