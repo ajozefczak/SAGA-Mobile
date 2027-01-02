@@ -167,22 +167,81 @@ const Ygg=(()=>{
    else Vault.quit();
  }
  function sleep(){
+   const returning=waking;waking=null;
+   // Left again before the page took over: the background player is still playing, so leave it alone.
+   if(returning&&audio.paused)return;
    if(current&&!audio.paused&&!videoOpen){
       Vault.handoff(JSON.stringify(queue.map(t=>({Id:t.Id,Name:t.Name,Artist:t.Artists?.[0]}))),index,Math.floor(audio.currentTime*1000));
       audio.pause();
    }
  }
- async function wake(id,ms,playing){
-   await ready;
-   const at=queue.findIndex(t=>t.Id===id);
-   if(at>=0&&playing)await start(queue,at,true,ms/1000);
-   else if(current?.Id===id)audio.currentTime=ms/1000;
+ // Coming back: the background player keeps playing while the page gets the same song ready slightly ahead,
+ // and the page takes over when the music reaches that spot. Nothing stops, restarts or repeats.
+ let waking=null;
+ const pause=ms=>new Promise(done=>setTimeout(done,ms));
+ const background=()=>{try{return JSON.parse(window.Vault?.background?.()||'null')}catch{return null}};
+ async function wake(){
+   if(waking||document.readyState!=='complete'||!background())return;
+   const job=waking={};
+   try{await ready;if(waking===job)await takeOver(job)}
+   finally{if(waking===job)waking=null}
+ }
+ // Android may have closed the page meanwhile; its queue then comes back from the background player.
+ function find(state){
+   if(!queue.length){
+     const list=(JSON.parse(Vault.backgroundQueue()||'[]')).map(id=>items.get(id));
+     return list[state.index]?{list:list.filter(Boolean),at:list.slice(0,state.index).filter(Boolean).length}:null;
+   }
+   const at=queue[state.index]?.Id===state.id?state.index:queue.findIndex(t=>t.Id===state.id);
+   return at<0?null:{list:queue,at};
+ }
+ async function takeOver(job){
+   let attempt=playbackAttempt,lead=.4;
+   // False once the listener left again, or started something in the page, which then replaces the background player.
+   const mine=()=>{
+     if(waking!==job)return false;
+     if(attempt===playbackAttempt&&mediaForControls().paused)return true;
+     Vault.release();return false;
+   };
+   const wait=async(ms,done=()=>false)=>{
+     for(const end=performance.now()+ms;mine();await pause(Math.min(20,Math.max(0,end-performance.now()))))
+       if(done()||performance.now()>=end)return true;
+     return false;
+   };
+   while(mine()){
+     const state=background(),found=state&&find(state);
+     if(!found)return;
+     if(current?.Id!==state.id||!audio.getAttribute('src')){
+       const loading=start(found.list,found.at,true,state.playing?0:state.ms/1000,false);
+       attempt=playbackAttempt;await loading;
+       if(!state.playing){if(mine())Vault.release();return}
+       if(!await wait(3000,()=>audio.readyState>=1))return;
+       continue;
+     }
+     index=found.at;
+     if(!state.playing){audio.currentTime=state.ms/1000;Vault.release();return}
+     const spot=state.ms/1000+lead;
+     // Too close to the end: the background player moves on to the next song by itself.
+     if(audio.duration-spot<.3){if(!await wait(150))return;continue}
+     audio.currentTime=spot;
+     if(!await wait(1500,()=>!audio.seeking&&audio.readyState>=2))return;
+     const now=background();
+     if(now?.id!==state.id||!now.playing)continue;
+     const left=spot*1000-now.ms;
+     // Getting ready took longer than expected, so aim further ahead.
+     if(left<0&&lead<3){lead*=2;continue}
+     if(!await wait(Math.max(0,left)))return;
+     await playSource(attempt);
+     if(waking===job)Vault.release();
+     return;
+   }
  }
  async function reload(){
     await build();await loadLibrary();await SagaLive.refresh();toast('Yggdrasil · refreshed');
  }
  async function synced(){mergePlaylists();await reload()}
  const progress=(n,total)=>{const label=$('#ygStatus');if(label)label.textContent='Importing '+n+' / '+total};
+ addEventListener('load',()=>wake());
  document.addEventListener('DOMContentLoaded',()=>{
    $('#sagaMenu').onclick=()=>document.body.classList.toggle('drawer');
    $('#veil').onclick=()=>document.body.classList.remove('drawer');

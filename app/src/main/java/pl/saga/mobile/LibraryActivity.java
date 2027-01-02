@@ -94,6 +94,8 @@ public final class LibraryActivity extends Activity {
         pending=new MediaController.Builder(this,new SessionToken(this,new ComponentName(this,Playback.class))).buildAsync();
         pending.addListener(()->{
             try{controller=pending.get();}catch(Exception ignored){}
+            // After Android closed this screen, the music may still be playing from before.
+            if(controller!=null&&!background)js("Ygg.wake()");
         },this::runOnUiThread);
         web.loadUrl(ORIGIN+"/index.html");
     }
@@ -245,7 +247,7 @@ public final class LibraryActivity extends Activity {
         @JavascriptInterface public void quit(){runOnUiThread(()->moveTaskToBack(true));}
         @JavascriptInterface public void handoff(String queue,int index,long position){
             runOnUiThread(()->{
-                if(!background||controller==null)return;
+                if(controller==null)return;
                 try{
                     JSONArray list=new JSONArray(queue);
                     List<MediaItem> items=new ArrayList<>();
@@ -260,6 +262,31 @@ public final class LibraryActivity extends Activity {
                     controller.prepare();controller.play();
                 }catch(Exception e){notice("Błąd odtwarzania w tle");}
             });
+        }
+        /** What the background player is playing, or empty. The page reads it while it gets ready to take over. */
+        @JavascriptInterface public String background(){
+            return onUi(()->{
+                if(background||controller==null||controller.getCurrentMediaItem()==null)return "";
+                return new JSONObject().put("id",controller.getCurrentMediaItem().mediaId)
+                    .put("index",controller.getCurrentMediaItemIndex()).put("ms",controller.getCurrentPosition())
+                    .put("playing",controller.getPlayWhenReady()&&controller.getPlaybackState()!=Player.STATE_ENDED).toString();
+            });
+        }
+        @JavascriptInterface public String backgroundQueue(){
+            return onUi(()->{
+                JSONArray ids=new JSONArray();
+                if(controller!=null)for(int i=0;i<controller.getMediaItemCount();i++)ids.put(controller.getMediaItemAt(i).mediaId);
+                return ids.toString();
+            });
+        }
+        @JavascriptInterface public void release(){
+            runOnUiThread(()->{if(controller!=null){controller.pause();controller.clearMediaItems();}});
+        }
+        /** The media controller may only be used on the main thread, which never waits for the page. */
+        private String onUi(Callable<String> read){
+            FutureTask<String> task=new FutureTask<>(read);
+            runOnUiThread(task);
+            try{return task.get(2,TimeUnit.SECONDS);}catch(Exception e){return "";}
         }
     }
 
@@ -294,13 +321,7 @@ public final class LibraryActivity extends Activity {
     }
     @Override protected void onResume(){
         super.onResume();background=false;
-        if(controller!=null&&controller.getCurrentMediaItem()!=null){
-            String id=controller.getCurrentMediaItem().mediaId;
-            boolean playing=controller.getPlayWhenReady()&&controller.getPlaybackState()!=Player.STATE_ENDED;
-            long time=controller.getCurrentPosition();
-            controller.pause();controller.clearMediaItems();
-            js("Ygg.wake("+JSONObject.quote(id)+","+time+","+playing+")");
-        }
+        if(controller!=null)js("Ygg.wake()");
     }
     @Override protected void onDestroy(){
         if(pending!=null)MediaController.releaseFuture(pending);
