@@ -25,6 +25,7 @@ android {
     buildTypes {
         release { signingConfig keyFile ? signingConfigs.saga : signingConfigs.debug }
     }
+    testOptions { unitTests.includeAndroidResources = true }
     packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

@@ -124,6 +124,12 @@ final class Yggdrasil extends SQLiteOpenHelper {
         getWritableDatabase().execSQL("UPDATE tracks SET favorite=1-favorite WHERE id=?", new Object[]{id});
     }
 
+    boolean isFavorite(String id) {
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT favorite FROM tracks WHERE id=?",new String[]{id})){
+            return c.moveToFirst()&&c.getInt(0)==1;
+        }
+    }
+
     void remove(String id) {
         if (getWritableDatabase().delete("tracks","id=?",new String[]{id}) == 1)
             { file(id).delete(); file(id+".jpg").delete(); }

@@ -21,7 +21,7 @@ A private collection on your phone, and a remote for [Saga](https://github.com/a
 - **Sync from your computer.** Copy favorites, playlists, albums or everything from your Jellyfin library through Saga for Windows.
 - **Remote for the desktop.** Control playback, volume and Saga TV on your computer from a full-screen remote.
 - **The Saga look.** The same pages and themes as the Windows app, laid out for a phone: Listening Room, lyrics, equalizer, concerts and Canvas.
-- **Plays in the background** with Android media controls.
+- **Plays in the background** with its own player in the notification panel: cover, progress, favorite and repeat.
 - **Updates itself.** New versions install from inside the app.
 
 <img src="docs/images/library.webp" alt="Album page, Listening Room and player" width="100%">

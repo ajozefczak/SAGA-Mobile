@@ -22,6 +22,7 @@ Pobierz SAGA-Mobile.apk z [najnowszego wydania](https://github.com/ajozefczak/SA
 - Import from YouTube: pojedynczy adres HTTPS, z potwierdzeniem na telefonie. Wymaga sieci. Obsługa serwisu zależy od yt-dlp i dostępności materiału. Brak importu całych playlist i aktualizacji narzędzi z poziomu aplikacji.
 - Menu obejmuje Sanctuary, kolekcje, relacje, playlisty, wyszukiwanie, Listening Room, Canvas, koncerty i Saga TV. Dotknij tytułu w dolnym pasku, by otworzyć duży odtwarzacz. Część funkcji edycji wymaga aktualnego WebView.
 - Odtwarzanie muzyki na pierwszym planie korzysta z WebView, w tle z Media3. Efekty Web Audio, wideo i wizualizacje nie przechodzą do natywnego odtwarzacza. Pliki wideo warto importować przez Yggdrasil, a nie tymczasowy selektor wideo.
+- W tle muzyką sterujesz z własnego odtwarzacza SAGI na panelu powiadomień: okładka, postęp, ulubione i powtarzanie utworu. Wymaga zgody na powiadomienia. Bez niej Android pokazuje swoją kartę multimediów.
 - Playlisty, poprawki tagów, teksty, ustawienia i historia są lokalne w pamięci WebView. Brak transkodowania serwerowego, synchronizacji z innymi telefonami i obsługi wielu kont.
 
 ## Synchronizacja muzyki z komputera

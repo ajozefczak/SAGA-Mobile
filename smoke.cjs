@@ -82,8 +82,8 @@ const path=require('path'),fs=require('fs'),assert=require('node:assert/strict')
  const fakePlayer=()=>{
    window.bg=null;window.released=[];
    const ms=()=>bg.ms+(bg.playing?performance.now()-bg.at:0);
-   Vault.handoff=(list,index,at)=>{bg={ids:JSON.parse(list).map(t=>t.Id),index,ms:at,at:performance.now(),playing:true}};
-   Vault.background=()=>bg?JSON.stringify({id:bg.ids[bg.index],index:bg.index,ms:Math.round(ms()),playing:bg.playing}):'';
+   Vault.handoff=(list,index,at,again)=>{bg={ids:JSON.parse(list).map(t=>t.Id),index,ms:at,at:performance.now(),playing:true,repeat:again}};
+   Vault.background=()=>bg?JSON.stringify({id:bg.ids[bg.index],index:bg.index,ms:Math.round(ms()),playing:bg.playing,repeat:bg.repeat}):'';
    Vault.backgroundQueue=()=>JSON.stringify(bg?bg.ids:[]);
    Vault.release=()=>{if(bg)released.push({player:ms()/1000,page:audio.currentTime,playing:!audio.paused});bg=null};
  };
@@ -121,6 +121,15 @@ const path=require('path'),fs=require('fs'),assert=require('node:assert/strict')
  await returned();
  await page.waitForFunction(()=>index===0&&Math.abs(audio.currentTime-8)<.1);
  assert.equal(await page.evaluate(()=>{released.pop();return audio.paused}),true);
+ // The heart and repeat buttons of the player in the notification panel.
+ assert.deepEqual(await page.evaluate(()=>{
+   const id=songs[0].Id;Ygg.favorite(id,true);
+   const seen=[songs[0].UserData.IsFavorite,queue[0].UserData.IsFavorite];
+   Ygg.favorite(id,false);return [...seen,songs[0].UserData.IsFavorite];
+ }),[true,true,false]);
+ await page.evaluate(()=>{bg={ids:queue.map(t=>t.Id),index:0,ms:8000,at:performance.now(),playing:false,repeat:true};Ygg.wake()});
+ await returned();
+ assert.deepEqual(await page.evaluate(()=>{released.pop();const on=repeat;$('#repeat').click();return [on,repeat]}),[true,false]);
  // Android closed the page while the music played on.
  await page.addInitScript(fakePlayer);
  await page.addInitScript(id=>{bg={ids:[id],index:0,ms:12000,at:performance.now(),playing:true}},'1'.repeat(64));

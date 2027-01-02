@@ -1,0 +1,7 @@
+<resources>
+    <!-- The palette of style.css: bg, text, muted and green. -->
+    <color name="saga_night">#111513</color>
+    <color name="saga_text">#EEEEDE</color>
+    <color name="saga_muted">#91998F</color>
+    <color name="saga_green">#C0D8A1</color>
+</resources>
