@@ -20,7 +20,13 @@ const path=require('path'),fs=require('fs'),assert=require('node:assert/strict')
  await page.route('**/*',route=>{
    const name=new URL(route.request().url()).pathname.slice(1);
    if(name==='catalog')return route.fulfill({json:tracks});
-   if(name.startsWith('Audio/'))return route.fulfill({contentType:'audio/wav',body:wav});
+   if(name.startsWith('Audio/')){
+     // LibraryActivity answers ranges too; without them the browser cannot seek.
+     const range=/^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range||'');
+     if(!range)return route.fulfill({contentType:'audio/wav',headers:{'Accept-Ranges':'bytes'},body:wav});
+     const from=+range[1],to=Math.min(wav.length-1,range[2]?+range[2]:wav.length-1);
+     return route.fulfill({status:206,contentType:'audio/wav',headers:{'Accept-Ranges':'bytes','Content-Range':'bytes '+from+'-'+to+'/'+wav.length},body:wav.subarray(from,to+1)});
+   }
    // Like LibraryActivity: only tracks have cover files, never albums, artists or playlists.
    const image=/^Items\/([^/]+)\/Images\//.exec(name);
    if(image){
@@ -72,6 +78,55 @@ const path=require('path'),fs=require('fs'),assert=require('node:assert/strict')
  assert.ok(await page.isVisible('#nowPlayingPanel'));
  await page.tap('#nowPanelClose');
  assert.ok(await page.isVisible('#tabs'));
+ // Leaving and coming back: the background player below follows the same bridge as LibraryActivity.
+ const fakePlayer=()=>{
+   window.bg=null;window.released=[];
+   const ms=()=>bg.ms+(bg.playing?performance.now()-bg.at:0);
+   Vault.handoff=(list,index,at)=>{bg={ids:JSON.parse(list).map(t=>t.Id),index,ms:at,at:performance.now(),playing:true}};
+   Vault.background=()=>bg?JSON.stringify({id:bg.ids[bg.index],index:bg.index,ms:Math.round(ms()),playing:bg.playing}):'';
+   Vault.backgroundQueue=()=>JSON.stringify(bg?bg.ids:[]);
+   Vault.release=()=>{if(bg)released.push({player:ms()/1000,page:audio.currentTime,playing:!audio.paused});bg=null};
+ };
+ await page.evaluate(fakePlayer);
+ const returned=()=>page.waitForFunction(()=>released.length===1);
+ const smooth=async()=>{
+   const r=await page.evaluate(()=>released.pop());
+   assert.ok(r.playing,'the background player stopped before the page was playing');
+   assert.ok(Math.abs(r.player-r.page)<.3,'the song jumped from '+r.player+' to '+r.page);
+ };
+ await page.waitForFunction(()=>!audio.paused&&audio.currentTime>.3);
+ const before=await page.evaluate(()=>{
+   window.loads=0;audio.addEventListener('loadstart',()=>loads++);
+   Ygg.sleep();return {paused:audio.paused,session:playSession};
+ });
+ assert.equal(before.paused,true);
+ await page.waitForTimeout(700);
+ await page.evaluate(()=>Ygg.wake());
+ await returned();await smooth();
+ assert.deepEqual(await page.evaluate(()=>[loads,playSession]),[0,before.session],'returning must not load the song again');
+ // Leaving again straight away keeps the background player going.
+ await page.evaluate(()=>{Ygg.sleep();Ygg.wake();Ygg.sleep()});
+ await page.waitForTimeout(900);
+ assert.deepEqual(await page.evaluate(()=>[released.length,audio.paused,!!bg?.playing]),[0,true,true]);
+ // The next song started in the background.
+ const second='9'.repeat(64);
+ await page.evaluate(id=>{
+   queue.push({...queue[0],Id:id,Name:'Second',ImageTags:{}});
+   bg={ids:queue.map(t=>t.Id),index:1,ms:5000,at:performance.now(),playing:true};Ygg.wake();
+ },second);
+ await returned();await smooth();
+ assert.deepEqual(await page.evaluate(()=>[current.Id,index]),[second,1]);
+ // Paused from the notification: the page shows that song and stays quiet.
+ await page.evaluate(()=>{Ygg.sleep();bg={...bg,index:0,ms:8000,playing:false};Ygg.wake()});
+ await returned();
+ await page.waitForFunction(()=>index===0&&Math.abs(audio.currentTime-8)<.1);
+ assert.equal(await page.evaluate(()=>{released.pop();return audio.paused}),true);
+ // Android closed the page while the music played on.
+ await page.addInitScript(fakePlayer);
+ await page.addInitScript(id=>{bg={ids:[id],index:0,ms:12000,at:performance.now(),playing:true}},'1'.repeat(64));
+ await page.reload();
+ await returned();await smooth();
+ assert.deepEqual(await page.evaluate(()=>[queue.length,current.Id]),[1,'1'.repeat(64)]);
  // In-app updates: check, offer, download, confirm, and a refused install.
  await page.evaluate(()=>{
    Vault.version=()=>'0.3.101';
