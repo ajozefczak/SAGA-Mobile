@@ -171,7 +171,7 @@ const Ygg=(()=>{
    // Left again before the page took over: the background player is still playing, so leave it alone.
    if(returning&&audio.paused)return;
    if(current&&!audio.paused&&!videoOpen){
-      Vault.handoff(JSON.stringify(queue.map(t=>({Id:t.Id,Name:t.Name,Artist:t.Artists?.[0]}))),index,Math.floor(audio.currentTime*1000));
+      Vault.handoff(JSON.stringify(queue.map(t=>({Id:t.Id,Name:t.Name,Artist:t.Artists?.[0],Album:t.Album}))),index,Math.floor(audio.currentTime*1000),repeat);
       audio.pause();
    }
  }
@@ -211,6 +211,7 @@ const Ygg=(()=>{
    while(mine()){
      const state=background(),found=state&&find(state);
      if(!found)return;
+     if(typeof state.repeat==='boolean'&&state.repeat!==repeat)$('#repeat').click();
      if(current?.Id!==state.id||!audio.getAttribute('src')){
        const loading=start(found.list,found.at,true,state.playing?0:state.ms/1000,false);
        attempt=playbackAttempt;await loading;
@@ -239,6 +240,13 @@ const Ygg=(()=>{
  async function reload(){
     await build();await loadLibrary();await SagaLive.refresh();toast('Yggdrasil · refreshed');
  }
+ // The heart in the notification panel; the database already has it.
+ function favorite(id,on){
+   const item=items.get(id);if(!item)return;
+   item.Favorite=on;item.UserData.IsFavorite=on;
+   for(const song of [current,...songs,...currentList,...queue])if(song?.Id===id)song.UserData={...song.UserData,IsFavorite:on};
+   render();if(typeof refreshNowPanelFavorite==='function')refreshNowPanelFavorite();
+ }
  async function synced(){mergePlaylists();await reload()}
  const progress=(n,total)=>{const label=$('#ygStatus');if(label)label.textContent='Importing '+n+' / '+total};
  addEventListener('load',()=>wake());
@@ -249,6 +257,6 @@ const Ygg=(()=>{
    $('#mobileRemote').onclick=()=>DesktopRemote.open();
    $('#now').addEventListener('click',()=>{if(current&&!player.classList.contains('expanded'))setPlayerExpanded(true)});
  });
- return {api,render:renderVault,open,back,sleep,wake,reload,synced,progress,artwork};
+ return {api,render:renderVault,open,back,sleep,wake,reload,synced,favorite,progress,artwork};
 })();
 

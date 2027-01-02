@@ -25,6 +25,7 @@ public final class LibraryActivity extends Activity {
     FrameLayout frame;
     Yggdrasil db;
     private final Runnable librarySynced=()->js("Ygg.synced()");
+    private final Playback.Listener songFavorite=(id,on)->js("Ygg.favorite('"+id+"',"+on+")");
     ValueCallback<Uri[]> picks;
     String kind;
     MediaController controller;
@@ -52,6 +53,10 @@ public final class LibraryActivity extends Activity {
         super.onCreate(state);
         db=Yggdrasil.get(this);
         Sync.changed=librarySynced;
+        Playback.favorites=songFavorite;
+        // Without it Android hides the SAGA player in the notification panel, and its own media card is shown instead.
+        if(Build.VERSION.SDK_INT>=33&&state==null&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},4);
         IntentFilter filter=new IntentFilter(Updater.ACTION);
         if(Build.VERSION.SDK_INT>=33)registerReceiver(installStatus,filter,Context.RECEIVER_NOT_EXPORTED);
         else registerUnprotected(filter);
@@ -245,7 +250,7 @@ public final class LibraryActivity extends Activity {
             runOnUiThread(()->{if(!isDestroyed())paintBars(android.graphics.Color.parseColor(color));});
         }
         @JavascriptInterface public void quit(){runOnUiThread(()->moveTaskToBack(true));}
-        @JavascriptInterface public void handoff(String queue,int index,long position){
+        @JavascriptInterface public void handoff(String queue,int index,long position,boolean repeat){
             runOnUiThread(()->{
                 if(controller==null)return;
                 try{
@@ -255,10 +260,13 @@ public final class LibraryActivity extends Activity {
                         JSONObject t=list.getJSONObject(i);
                         String id=t.getString("Id");
                         if(!id.matches("[a-f0-9]{64}"))return;
+                        File cover=db.file(id+".jpg");
                         items.add(new MediaItem.Builder().setMediaId(id).setUri(Uri.fromFile(db.file(id)))
-                            .setMediaMetadata(new MediaMetadata.Builder().setTitle(t.optString("Name")).setArtist(t.optString("Artist")).build()).build());
+                            .setMediaMetadata(new MediaMetadata.Builder().setTitle(t.optString("Name")).setArtist(t.optString("Artist"))
+                                .setAlbumTitle(t.optString("Album")).setArtworkUri(cover.isFile()?Uri.fromFile(cover):null).build()).build());
                     }
                     controller.setMediaItems(items,index,position);
+                    controller.setRepeatMode(repeat?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF);
                     controller.prepare();controller.play();
                 }catch(Exception e){notice("Błąd odtwarzania w tle");}
             });
@@ -267,9 +275,13 @@ public final class LibraryActivity extends Activity {
         @JavascriptInterface public String background(){
             return onUi(()->{
                 if(background||controller==null||controller.getCurrentMediaItem()==null)return "";
+                // Swiping the player away stops it without clearing the queue.
+                int state=controller.getPlaybackState();
+                boolean stopped=state==Player.STATE_ENDED||state==Player.STATE_IDLE&&controller.getPlayerError()==null;
                 return new JSONObject().put("id",controller.getCurrentMediaItem().mediaId)
                     .put("index",controller.getCurrentMediaItemIndex()).put("ms",controller.getCurrentPosition())
-                    .put("playing",controller.getPlayWhenReady()&&controller.getPlaybackState()!=Player.STATE_ENDED).toString();
+                    .put("playing",controller.getPlayWhenReady()&&!stopped)
+                    .put("repeat",controller.getRepeatMode()==Player.REPEAT_MODE_ONE).toString();
             });
         }
         @JavascriptInterface public String backgroundQueue(){
@@ -326,7 +338,7 @@ public final class LibraryActivity extends Activity {
     @Override protected void onDestroy(){
         if(pending!=null)MediaController.releaseFuture(pending);
         unregisterReceiver(installStatus);
-        updates.shutdownNow();remote.shutdownNow();web.destroy();if(Sync.changed==librarySynced)Sync.changed=null;
+        updates.shutdownNow();remote.shutdownNow();web.destroy();if(Sync.changed==librarySynced)Sync.changed=null;if(Playback.favorites==songFavorite)Playback.favorites=null;
         super.onDestroy();
     }
 }

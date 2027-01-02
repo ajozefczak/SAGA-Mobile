@@ -36,6 +36,8 @@ Version 0.3 introduced a new application ID and a permanent signing key, so it i
 ## Known limits
 
 - Music plays through WebView while the app is open and through Media3 in the background. Audio effects, video and visualisations do not carry over to the background.
+- The SAGA player in the notification panel needs the notification permission. Without it Android shows its own media card.
+- The SAGA player is there only while music plays in the background, not while the app is on screen.
 - Playlists, tag corrections, lyrics, settings and history are stored in the app on this phone. There is no sync between phones and no support for several accounts.
 - Some editing features need a recent WebView.
 - This is an early version. Not every codec or desktop feature is guaranteed to work.
